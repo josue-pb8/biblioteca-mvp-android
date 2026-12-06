@@ -1,3 +1,44 @@
-<resources>
-    <string name="app_name">biblioteca-mvp-android</string>
+﻿<resources>
+    <string name="app_name">BiblioApp</string>
+
+    <string name="login_title">BiblioApp</string>
+    <string name="login_subtitle">Bienvenido de nuevo. Inicia sesión para explorar la biblioteca.</string>
+    <string name="login_email">Correo electrónico</string>
+    <string name="login_password">Contraseña</string>
+    <string name="login_submit">Iniciar sesión</string>
+    <string name="login_no_account">¿No tienes cuenta? Crear cuenta</string>
+    <string name="login_contact">Contacto</string>
+
+    <string name="register_title">Crear cuenta</string>
+    <string name="register_subtitle">Completa tus datos para registrarte.</string>
+    <string name="register_name">Nombre completo</string>
+    <string name="register_email">Correo electrónico</string>
+    <string name="register_password">Contraseña</string>
+    <string name="register_confirm_password">Confirmar contraseña</string>
+    <string name="register_submit">Registrarse</string>
+    <string name="register_have_account">¿Ya tienes cuenta? Inicia sesión</string>
+
+    <string name="admin_title">Administración</string>
+    <string name="admin_search">Buscar por título, autor, categoría o ISBN</string>
+    <string name="admin_add_book">Agregar libro</string>
+    <string name="admin_edit_book">Editar libro</string>
+    <string name="admin_new_book">Nuevo libro</string>
+    <string name="admin_empty">No hay libros en el catálogo.</string>
+    <string name="admin_book_title">Título</string>
+    <string name="admin_book_author">Autor</string>
+    <string name="admin_book_category">Categoría</string>
+    <string name="admin_book_isbn">ISBN</string>
+    <string name="admin_book_synopsis">Sinopsis</string>
+    <string name="admin_book_available">Copias disponibles</string>
+    <string name="admin_book_total">Copias totales</string>
+    <string name="admin_save">Guardar</string>
+    <string name="admin_cancel">Cancelar</string>
+    <string name="admin_delete">Eliminar</string>
+    <string name="admin_edit">Editar</string>
+    <string name="admin_delete_title">Eliminar libro</string>
+    <string name="admin_delete_message">¿Seguro que deseas eliminar \"%1$s\"?</string>
+    <string name="admin_available_format">Disponibles: %1$d/%2$d</string>
+    <string name="admin_close">Cerrar</string>
+
+    <string name="action_back">Volver</string>
 </resources>

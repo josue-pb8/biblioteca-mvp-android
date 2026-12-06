@@ -1,0 +1,76 @@
+﻿package com.jp.biblioteca_mvp_android.presentation.screens.catalog
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.jp.biblioteca_mvp_android.domain.model.Book
+import com.jp.biblioteca_mvp_android.domain.model.UserRole
+import com.jp.biblioteca_mvp_android.domain.repository.SessionRepository
+import com.jp.biblioteca_mvp_android.domain.usecase.ObserveBooksUseCase
+import com.jp.biblioteca_mvp_android.domain.usecase.RefreshBooksUseCase
+import com.jp.biblioteca_mvp_android.domain.usecase.RequestLoanUseCase
+import com.jp.biblioteca_mvp_android.domain.usecase.ReserveBookUseCase
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class CatalogUiState(
+    val query: String = "",
+    val books: List<Book> = emptyList(),
+    val isLibrarian: Boolean = false,
+    val loading: Boolean = false,
+    val message: String? = null,
+)
+
+@HiltViewModel
+class CatalogViewModel @Inject constructor(
+    observeBooksUseCase: ObserveBooksUseCase,
+    private val refreshBooksUseCase: RefreshBooksUseCase,
+    private val requestLoanUseCase: RequestLoanUseCase,
+    private val reserveBookUseCase: ReserveBookUseCase,
+    sessionRepository: SessionRepository,
+) : ViewModel() {
+    private val query = MutableStateFlow("")
+    private val loading = MutableStateFlow(false)
+    private val message = MutableStateFlow<String?>(null)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val uiState: StateFlow<CatalogUiState> = combine(
+        query,
+        query.flatMapLatest { currentQuery -> observeBooksUseCase(currentQuery) },
+        sessionRepository.sessionFlow,
+        loading,
+        message,
+    ) { currentQuery, books, session, isLoading, currentMessage ->
+        CatalogUiState(
+            query = currentQuery,
+            books = books,
+            isLibrarian = session?.user?.role == UserRole.LIBRARIAN,
+            loading = isLoading,
+            message = currentMessage,
+        )
+    }.stateIn(scope = viewModelScope, started = SharingStarted.WhileSubscribed(5000), initialValue = CatalogUiState())
+
+    init { refresh() }
+
+    fun onQueryChange(value: String) { query.value = value }
+    fun clearMessage() { message.value = null }
+    fun refresh() { viewModelScope.launch { loading.value = true; refreshBooksUseCase(); loading.value = false } }
+    fun requestLoan(bookId: String) { action("Préstamo solicitado") { requestLoanUseCase(bookId) } }
+    fun reserve(bookId: String) { action("Reserva registrada") { reserveBookUseCase(bookId) } }
+
+    private fun action(successMessage: String, block: suspend () -> Result<Unit>) {
+        viewModelScope.launch {
+            loading.value = true
+            block().onSuccess { message.value = successMessage }
+                .onFailure { e -> message.value = e.message ?: "Operación fallida" }
+            loading.value = false
+        }
+    }
+}
