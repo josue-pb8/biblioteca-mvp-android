@@ -1,0 +1,194 @@
+# BiblioApp — Documento de Ingeniería de Requerimientos (MVP · Unidad 4)
+
+## 1. Dominio del problema
+
+Una biblioteca necesita digitalizar la consulta de su acervo, el préstamo y la
+devolución de ejemplares, la reserva de libros prestados y la comunicación con
+sus usuarios. El MVP entrega una app Android nativa (Kotlin, Compose) que
+consume una API REST sobre HTTPS y conserva datos localmente con Room.
+
+**Propuesta de valor:** que un lector encuentre y solicite un libro en minutos y
+que el bibliotecario mantenga el inventario y los préstamos al día desde el
+móvil.
+
+## 2. Alcance del MVP
+
+Incluido:
+
+- Autenticación (login, registro, cierre de sesión) y contacto.
+- Catálogo con búsqueda por título, autor, categoría o ISBN y detalle.
+- Solicitud, renovación y devolución de préstamos; historial.
+- Reserva y cancelación de reservas.
+- Panel del bibliotecario: resumen, inventario CRUD, devoluciones y avisos.
+- Persistencia local (Room) y remota (API REST).
+- Hardware: cámara (ISBN/QR), GPS y biometría.
+- Notificaciones push con Firebase Cloud Messaging.
+
+Fuera de alcance (fase 2): aplicación web, gestión avanzada de lectores,
+sanciones, multi-sucursal real, pagos y escaneo para préstamo/devolución.
+
+## 3. Actores y roles
+
+| Rol | Descripción | Permisos |
+|---|---|---|
+| Lector (`READER`) | Usuario final de la biblioteca | Catálogo, detalle, préstamos, reservas, historial, perfil |
+| Bibliotecario (`LIBRARIAN`) | Personal de la biblioteca | Todo lo del lector (sin solicitar préstamos), panel con inventario CRUD, devoluciones y supervisión |
+
+La app restringe la ruta `admin` a `LIBRARIAN` y oculta las acciones de
+préstamo/reserva cuando la sesión es de bibliotecario.
+
+## 4. Procesos de negocio
+
+1. **Gestión de catálogo y búsqueda:** consulta, filtrado, detalle y
+   administración del inventario según el rol.
+2. **Préstamos y devoluciones:** solicitud, seguimiento de fechas, renovación,
+   devolución e historial.
+3. **Reservas y avisos:** reserva de ejemplares no disponibles, cancelación y
+   notificaciones de disponibilidad o vencimiento.
+4. **Acceso, cuenta y contacto:** registro, login, cierre de sesión, biometría y
+   mensajes de contacto (transversal a los anteriores).
+
+## 5. Historias de usuario
+
+### Proceso 0 — Acceso, cuenta y contacto
+
+| ID | Historia | Criterios de aceptación | Evidencia |
+|---|---|---|---|
+| HU-01 | Como usuario no autenticado quiero iniciar sesión | Credenciales válidas → sesión guardada y catálogo; inválidas → error | `LoginScreen`, `AuthRepositoryImpl`, `POST /auth/login` |
+| HU-02 | Como usuario nuevo quiero registrarme | Nombre, correo y contraseña válidos → cuenta creada y sesión | `RegisterScreen`, `POST /auth/register` |
+| HU-03 | Como usuario quiero enviar un mensaje de contacto | Campos completos → confirmación de envío | `ContactScreen`, `POST /contact` |
+| HU-04 | Como usuario quiero cerrar sesión | Se limpia la sesión activa y se vuelve a login | `ProfileScreen`, `LogoutUseCase` |
+| HU-05 | Como usuario quiero entrar con biometría | Huella/rostro válido → sesión de la última cuenta recordada | `LoginScreen`, `BiometricAuthManager` |
+
+### Proceso 1 — Gestión de catálogo y búsqueda
+
+| ID | Historia | Criterios de aceptación | Evidencia |
+|---|---|---|---|
+| HU-06 | Como lector quiero ver el catálogo con disponibilidad | Lista con título, autor y copias disponibles | `CatalogScreen`, `GET /books` |
+| HU-07 | Como lector quiero buscar por título, autor, categoría o ISBN | El filtro se aplica mientras escribo o al escanear | `CatalogViewModel`, `BookDao.observeBooks` |
+| HU-08 | Como lector quiero ver el detalle de un libro | Muestra sinopsis, ISBN y disponibilidad | `BookDetailScreen`, `GET /books/{id}` |
+| HU-09 | Como bibliotecario quiero registrar un libro | Formulario válido → aparece en inventario y catálogo | `AdminScreen`, `POST /books` |
+| HU-10 | Como bibliotecario quiero editar o eliminar un libro | Cambios reflejados en catálogo e inventario | `AdminScreen`, `PUT/DELETE /books/{id}` |
+
+### Proceso 2 — Préstamos y devoluciones
+
+| ID | Historia | Criterios de aceptación | Evidencia |
+|---|---|---|---|
+| HU-11 | Como lector quiero solicitar un préstamo disponible | Se crea el préstamo y baja la disponibilidad | `BookDetailScreen`, `POST /loans` |
+| HU-12 | Como lector quiero consultar mis préstamos | Lista con estado y fecha límite | `LoansScreen`, `GET /loans` |
+| HU-13 | Como lector quiero renovar un préstamo vigente | Se extiende la fecha si es renovable | `LoansScreen`, `POST /loans/{id}/renew` |
+| HU-14 | Como lector quiero consultar mi historial | Lista de préstamos devueltos con fechas | `HistoryScreen` |
+| HU-15 | Como bibliotecario quiero registrar devoluciones | El préstamo cambia a devuelto y sube la disponibilidad | `AdminScreen`, `POST /loans/{id}/return` |
+
+### Proceso 3 — Reservas y avisos
+
+| ID | Historia | Criterios de aceptación | Evidencia |
+|---|---|---|---|
+| HU-16 | Como lector quiero reservar un libro prestado | Se crea reserva pendiente | `CatalogScreen`, `POST /reservations` |
+| HU-17 | Como lector quiero cancelar una reserva | La reserva desaparece de la lista | `LoansScreen`, `DELETE /reservations/{id}` |
+| HU-18 | Como usuario quiero recibir notificaciones push | Recordatorios de devolución y disponibilidad | `BiblioFirebaseMessagingService` (FCM) |
+
+## 6. Pantallas obligatorias
+
+| Pantalla | Ruta | Estado |
+|---|---|---|
+| Login | `login` | Implementada |
+| Register | `register` | Implementada |
+| Contacto | `contact` | Implementada |
+
+Pantallas del dominio: catálogo, detalle, préstamos, historial, perfil, panel
+bibliotecario, escáner y sedes.
+
+## 7. Hardware (mínimo 3)
+
+| Tipo | Uso en el producto | Implementación |
+|---|---|---|
+| Cámara | Escaneo de ISBN/QR para buscar y agilizar préstamos/devoluciones | CameraX + ML Kit Barcode (`IsbnScannerScreen`) |
+| GPS / ubicación | Ubicar sedes y validar presencia | `FusedLocationProviderClient` (`HardwareManagers`) |
+| Biometría | Acceso rápido y confirmación de identidad | `BiometricPrompt` (`BiometricAuthManager`) |
+
+## 8. Notificaciones push
+
+- Firebase Cloud Messaging con `BiblioFirebaseMessagingService`.
+- Permiso `POST_NOTIFICATIONS` solicitado en `MainActivity`.
+- Canal `biblio_alerts` para recordatorios de devolución y disponibilidad.
+- Requiere `app/google-services.json` del proyecto Firebase para operar.
+
+## 9. Arquitectura y stack
+
+- **presentation:** Compose Material 3, Navigation Compose, ViewModel +
+  `StateFlow` observado con `collectAsStateWithLifecycle`.
+- **domain:** modelos, interfaces de repositorio y casos de uso puros.
+- **data:** Retrofit 3 + kotlinx.serialization + OkHttp (interceptor Bearer),
+  Room (SQLite), DataStore para la sesión, hardware y FCM.
+- **di:** Hilt.
+- **Dependencias:** Version Catalog (`gradle/libs.versions.toml`).
+- **Red:** HTTPS + `Authorization: Bearer <token>`.
+
+## 10. API REST
+
+| Método | Ruta | Descripción | Auth |
+|---|---|---|---|
+| POST | `/auth/login` | Inicio de sesión | No |
+| POST | `/auth/register` | Registro de lector | No |
+| POST | `/contact` | Mensaje de contacto | No |
+| GET | `/books` | Listar catálogo | Sí |
+| GET | `/books/{id}` | Detalle de libro | Sí |
+| POST | `/books` | Crear libro | Bibliotecario |
+| PUT | `/books/{id}` | Actualizar libro | Bibliotecario |
+| DELETE | `/books/{id}` | Eliminar libro | Bibliotecario |
+| GET | `/loans` | Préstamos (propios o todos si es bibliotecario) | Sí |
+| POST | `/loans` | Solicitar préstamo | Lector |
+| POST | `/loans/{id}/renew` | Renovar préstamo | Sí |
+| POST | `/loans/{id}/return` | Registrar devolución | Bibliotecario |
+| GET | `/reservations` | Reservas (propias o todas si es bibliotecario) | Sí |
+| POST | `/reservations` | Reservar libro | Lector |
+| DELETE | `/reservations/{id}` | Cancelar reserva | Sí |
+
+Respuestas en JSON. Libros, préstamos y reservas usan `snake_case` en los campos
+compuestos (`available_copies`, `book_id`, `due_date`, etc.); el usuario usa
+`role` en mayúsculas (`READER`, `LIBRARIAN`).
+
+## 11. Modelo de datos (Room)
+
+- `books(id, title, author, category, isbn, synopsis, availableCopies, totalCopies)`
+- `loans(id, bookId, bookTitle, userId, loanDate, dueDate, returnDate, status, renewable)`
+- `reservations(id, bookId, bookTitle, userId, status, createdAt)`
+
+La sesión (`token`, usuario y rol) se guarda en DataStore detrás de
+`SessionRepository`; se conserva una copia separada para el acceso biométrico.
+
+## 12. Requisitos no funcionales
+
+- UI 100 % Compose + Material 3, sin XML de pantallas.
+- Sin bloquear el hilo principal: corrutinas y `viewModelScope`.
+- Manejo de errores de red con mensajes al usuario.
+- Sesión limpiada al cerrar sesión; el token no se registra en logs.
+- Código organizado por capas y principios SOLID/KISS/YAGNI/DRY.
+
+## 13. Trazabilidad de procesos → pantallas → API
+
+| Proceso | Pantallas | Endpoints |
+|---|---|---|
+| Catálogo y búsqueda | Catálogo, Detalle, Admin | `/books` |
+| Préstamos y devoluciones | Detalle, Préstamos, Historial, Admin | `/loans` |
+| Reservas y avisos | Catálogo, Préstamos, FCM | `/reservations` |
+| Acceso y contacto | Login, Register, Contacto, Perfil | `/auth`, `/contact` |
+
+## 14. Credenciales de demostración
+
+Backend de desarrollo (`server/`):
+
+| Rol | Correo | Contraseña |
+|---|---|---|
+| Lector | `lector@biblio.app` | `1234` |
+| Bibliotecario | `admin@biblio.app` | `1234` |
+
+Sin backend disponible, la app en `DEBUG` usa datos de demostración locales.
+
+## 15. Evidencia de aceptación
+
+- `.\gradlew.bat :app:testDebugUnitTest` → pruebas unitarias en verde.
+- `.\gradlew.bat :app:assembleDebug` → APK generado.
+- Pruebas en dispositivo: login lector/bibliotecario, biometría, catálogo,
+  préstamo, devolución, reserva y panel administrador.
