@@ -1,3 +1,5 @@
+require('dotenv').config()
+
 const crypto = require('node:crypto')
 const express = require('express')
 
@@ -9,6 +11,8 @@ const {
   hashPassword,
   verifyPassword,
 } = require('./db')
+const firebase = require('./firebase')
+const { startReminderScheduler } = require('./reminders')
 
 const app = express()
 const port = Number(process.env.PORT || 3000)
@@ -102,6 +106,8 @@ app.get('/', (req, res) => {
       'POST /auth/login',
       'POST /auth/register',
       'POST /contact',
+      'POST /devices',
+      'DELETE /devices',
       'GET /books',
       'POST /loans',
       'POST /reservations',
@@ -164,6 +170,76 @@ app.post('/contact', (req, res) => {
   ).run(newId('c'), name, email, subject, message, new Date().toISOString())
 
   res.status(201).json({ ok: true })
+})
+
+app.post('/devices', authenticate, (req, res) => {
+  const { token, platform } = req.body || {}
+
+  if (!token) {
+    return res.status(400).json({ error: 'Token requerido' })
+  }
+
+  db.prepare(
+    `INSERT INTO devices (token, user_id, platform, updated_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(token) DO UPDATE SET
+       user_id = excluded.user_id,
+       platform = excluded.platform,
+       updated_at = excluded.updated_at`,
+  ).run(
+    String(token),
+    req.user.id,
+    String(platform || 'android'),
+    new Date().toISOString(),
+  )
+
+  res.status(201).json({ ok: true })
+})
+
+app.delete('/devices', authenticate, (req, res) => {
+  const token = req.query.token
+
+  if (!token) {
+    return res.status(400).json({ error: 'Token requerido' })
+  }
+
+  db.prepare('DELETE FROM devices WHERE token = ? AND user_id = ?')
+    .run(String(token), req.user.id)
+
+  res.status(204).send()
+})
+
+app.post('/devices/test', authenticate, async (req, res) => {
+  if (!firebase.isEnabled()) {
+    return res.status(503).json({
+      error: 'FCM no está configurado en el servidor',
+    })
+  }
+
+  const tokens = db
+    .prepare('SELECT token FROM devices WHERE user_id = ?')
+    .all(req.user.id)
+    .map((row) => row.token)
+
+  if (tokens.length === 0) {
+    return res.status(404).json({ error: 'No hay dispositivos registrados' })
+  }
+
+  try {
+    const result = await firebase.sendToTokens(tokens, {
+      type: 'TEST',
+      title: 'Prueba BiblioApp',
+      body: 'Las notificaciones push están funcionando.',
+    })
+
+    for (const token of result.invalidTokens) {
+      db.prepare('DELETE FROM devices WHERE token = ?').run(token)
+    }
+
+    res.json(result)
+  } catch (error) {
+    res.status(500).json({ error: error.message })
+  }
 })
 
 app.get('/books', authenticate, (req, res) => {
@@ -377,4 +453,5 @@ app.use((err, req, res, next) => {
 
 app.listen(port, '0.0.0.0', () => {
   console.log(`BiblioApp API escuchando en http://0.0.0.0:${port}`)
+  startReminderScheduler()
 })

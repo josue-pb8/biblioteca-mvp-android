@@ -2,6 +2,8 @@
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jp.biblioteca_mvp_android.data.notifications.DeviceRegistrar
+import com.jp.biblioteca_mvp_android.data.notifications.ReminderScheduler
 import com.jp.biblioteca_mvp_android.domain.model.Credentials
 import com.jp.biblioteca_mvp_android.domain.provider.BiometricAuthenticator
 import com.jp.biblioteca_mvp_android.domain.repository.SessionRepository
@@ -27,6 +29,8 @@ class LoginViewModel @Inject constructor(
     private val loginUseCase: LoginUseCase,
     private val sessionRepository: SessionRepository,
     private val biometricAuthenticator: BiometricAuthenticator,
+    private val deviceRegistrar: DeviceRegistrar,
+    private val reminderScheduler: ReminderScheduler,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = _uiState
@@ -106,6 +110,7 @@ class LoginViewModel @Inject constructor(
                     success = true,
                 )
             }
+            onSessionReady()
         }
     }
 
@@ -142,6 +147,7 @@ class LoginViewModel @Inject constructor(
                             success = true,
                         )
                     }
+                    onSessionReady()
                 }
                 .onFailure { exception ->
                     _uiState.update { state ->
@@ -152,5 +158,12 @@ class LoginViewModel @Inject constructor(
                     }
                 }
         }
+    }
+
+    private suspend fun onSessionReady() {
+        runCatching {
+            deviceRegistrar.registerSavedToken()
+        }
+        reminderScheduler.runNow()
     }
 }

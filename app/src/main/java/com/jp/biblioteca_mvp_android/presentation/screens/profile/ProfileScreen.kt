@@ -17,6 +17,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.jp.biblioteca_mvp_android.data.notifications.DeviceRegistrar
 import com.jp.biblioteca_mvp_android.domain.provider.BiometricAuthenticator
 import com.jp.biblioteca_mvp_android.domain.repository.SessionRepository
 import com.jp.biblioteca_mvp_android.domain.usecase.LogoutUseCase
@@ -33,6 +34,7 @@ class ProfileViewModel @Inject constructor(
     sessionRepository: SessionRepository,
     private val logoutUseCase: LogoutUseCase,
     private val biometricAuthenticator: BiometricAuthenticator,
+    private val deviceRegistrar: DeviceRegistrar,
 ) : ViewModel() {
     val session = sessionRepository.sessionFlow.stateIn(
         scope = viewModelScope,
@@ -58,6 +60,9 @@ class ProfileViewModel @Inject constructor(
 
     fun logout(onDone: () -> Unit) {
         viewModelScope.launch {
+            runCatching {
+                deviceRegistrar.unregister()
+            }
             logoutUseCase()
             onDone()
         }

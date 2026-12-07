@@ -75,4 +75,13 @@
     <string name="admin_scan_not_found_message">No se encontró ningún libro con el código \"%1$s\".</string>
 
     <string name="action_back">Volver</string>
+
+    <string name="notification_channel_name">Avisos BiblioApp</string>
+    <string name="notification_channel_description">Recordatorios de devolución y avisos de la biblioteca</string>
+    <string name="notification_due_soon_title">Devolución próxima</string>
+    <string name="notification_due_soon_body">«%1$s» vence el %2$s. Tienes 2 días para devolverlo.</string>
+    <string name="notification_due_today_title">Vence hoy</string>
+    <string name="notification_due_today_body">«%1$s» debe devolverse hoy.</string>
+    <string name="notification_default_title">BiblioApp</string>
+    <string name="notification_default_body">Tienes una actualización de la biblioteca.</string>
 </resources>

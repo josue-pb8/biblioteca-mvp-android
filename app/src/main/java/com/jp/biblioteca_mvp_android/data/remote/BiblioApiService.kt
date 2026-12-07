@@ -3,6 +3,7 @@ package com.jp.biblioteca_mvp_android.data.remote
 import com.jp.biblioteca_mvp_android.data.remote.dto.AuthResponseDto
 import com.jp.biblioteca_mvp_android.data.remote.dto.BookDto
 import com.jp.biblioteca_mvp_android.data.remote.dto.ContactRequestDto
+import com.jp.biblioteca_mvp_android.data.remote.dto.DeviceRequestDto
 import com.jp.biblioteca_mvp_android.data.remote.dto.LoanDto
 import com.jp.biblioteca_mvp_android.data.remote.dto.LoginRequestDto
 import com.jp.biblioteca_mvp_android.data.remote.dto.RegisterRequestDto
@@ -13,6 +14,7 @@ import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 interface BiblioApiService {
     @POST("auth/login")
@@ -28,6 +30,16 @@ interface BiblioApiService {
     @POST("contact")
     suspend fun sendContact(
         @Body body: ContactRequestDto,
+    )
+
+    @POST("devices")
+    suspend fun registerDevice(
+        @Body body: DeviceRequestDto,
+    )
+
+    @DELETE("devices")
+    suspend fun unregisterDevice(
+        @Query("token") token: String,
     )
 
     @GET("books")

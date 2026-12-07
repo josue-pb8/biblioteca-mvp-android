@@ -36,6 +36,12 @@ data class ContactRequestDto(
 )
 
 @Serializable
+data class DeviceRequestDto(
+    val token: String,
+    val platform: String = "android",
+)
+
+@Serializable
 data class AuthResponseDto(
     val token: String,
     val user: UserDto,

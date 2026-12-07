@@ -22,7 +22,7 @@ Incluido:
 - Panel del bibliotecario: resumen, inventario CRUD, devoluciones y avisos.
 - Persistencia local (Room) y remota (API REST).
 - Hardware: cámara (ISBN/QR), GPS y biometría.
-- Notificaciones push con Firebase Cloud Messaging.
+- Recordatorios de devolución locales (WorkManager) y push (FCM).
 
 Fuera de alcance (fase 2): aplicación web, gestión avanzada de lectores,
 sanciones, multi-sucursal real, pagos y escaneo para préstamo/devolución.
@@ -44,7 +44,7 @@ préstamo/reserva cuando la sesión es de bibliotecario.
 2. **Préstamos y devoluciones:** solicitud, seguimiento de fechas, renovación,
    devolución e historial.
 3. **Reservas y avisos:** reserva de ejemplares no disponibles, cancelación y
-   notificaciones de disponibilidad o vencimiento.
+   recordatorios de vencimiento 2 días antes y el mismo día.
 4. **Acceso, cuenta y contacto:** registro, login, cierre de sesión, biometría y
    mensajes de contacto (transversal a los anteriores).
 
@@ -86,7 +86,7 @@ préstamo/reserva cuando la sesión es de bibliotecario.
 |---|---|---|---|
 | HU-16 | Como lector quiero reservar un libro prestado | Se crea reserva pendiente | `CatalogScreen`, `POST /reservations` |
 | HU-17 | Como lector quiero cancelar una reserva | La reserva desaparece de la lista | `LoansScreen`, `DELETE /reservations/{id}` |
-| HU-18 | Como usuario quiero recibir notificaciones push | Recordatorios de devolución y disponibilidad | `BiblioFirebaseMessagingService` (FCM) |
+| HU-18 | Como usuario quiero recibir recordatorios de devolución | Aviso 2 días antes y el día del vencimiento | `LoanReminderWorker`, `BiblioFirebaseMessagingService` |
 
 ## 6. Pantallas obligatorias
 
@@ -107,14 +107,30 @@ bibliotecario, escáner y sedes.
 | GPS / ubicación | Ubicar sedes y validar presencia | `FusedLocationProviderClient` (`HardwareManagers`) |
 | Biometría | Acceso rápido y confirmación de identidad | `BiometricPrompt` (`BiometricAuthManager`) |
 
-## 8. Notificaciones push
+## 8. Recordatorios y notificaciones
 
-- Firebase Cloud Messaging con `BiblioFirebaseMessagingService`.
 - Permiso `POST_NOTIFICATIONS` solicitado en `MainActivity`.
-- Canal `biblio_alerts` para recordatorios de devolución y disponibilidad.
-- Requiere `app/google-services.json` del proyecto Firebase para operar.
-- **Estado:** pendiente de las credenciales del proyecto Firebase; sin ese
-  archivo el plugin `google-services` no se aplica y FCM no puede probarse.
+- Canal `biblio_alerts` con nombre "Avisos BiblioApp".
+- Recordatorio local con `WorkManager`: se programa a las 09:00 hora del
+  dispositivo y revisa los préstamos activos del lector.
+- Se avisa **2 días antes** del vencimiento y **el mismo día** del vencimiento.
+- Anti-duplicados con `ReminderPreferences` (DataStore); la clave es
+  `loanId|dueDate|tipo`.
+- FCM con `BiblioFirebaseMessagingService`; el token se registra en
+  `POST /devices` después del login y se elimina con `DELETE /devices` al cerrar
+  sesión.
+- El backend envía los mismos recordatorios a las 09:00 (zona `TZ`, por defecto
+  `America/Mexico_City`) cuando FCM está configurado.
+- Los mensajes FCM son **data-only** para que el cliente aplique el mismo
+  anti-duplicados que el recordatorio local.
+- Configuración Firebase:
+  - App: colocar `app/google-services.json` y reconstruir.
+  - Servidor: definir `FIREBASE_SERVICE_ACCOUNT` con la ruta al JSON de la
+    service account (o el JSON en línea) o `GOOGLE_APPLICATION_CREDENTIALS`.
+  - Si no hay credenciales, el servidor arranca con FCM deshabilitado y los
+    recordatorios locales siguen funcionando.
+- **Estado:** recordatorio local verificado en dispositivo; el envío push real
+  queda pendiente de las credenciales del proyecto Firebase.
 
 ## 9. Arquitectura y stack
 
@@ -135,6 +151,9 @@ bibliotecario, escáner y sedes.
 | POST | `/auth/login` | Inicio de sesión | No |
 | POST | `/auth/register` | Registro de lector | No |
 | POST | `/contact` | Mensaje de contacto | No |
+| POST | `/devices` | Registrar token FCM del usuario | Sí |
+| DELETE | `/devices?token=...` | Eliminar token FCM del usuario | Sí |
+| POST | `/devices/test` | Enviar push de prueba al usuario | Sí |
 | GET | `/books` | Listar catálogo | Sí |
 | GET | `/books/{id}` | Detalle de libro | Sí |
 | POST | `/books` | Crear libro | Bibliotecario |
@@ -164,6 +183,11 @@ compuestos (`available_copies`, `book_id`, `due_date`, etc.); el usuario usa
   o Cloudflare Tunnel. Las URLs gratuitas son temporales y pueden cambiar.
 - Verificado en dispositivo: login de lector y bibliotecario, catálogo desde
   el servidor, préstamo/devolución y panel con datos remotos.
+- Recordatorios: `npm start` registra la tarea diaria a las 09:00; con
+  `FIREBASE_SERVICE_ACCOUNT` definido envía el push, y sin él informa
+  "FCM deshabilitado" sin impedir el arranque.
+- Endpoint de prueba push: con un dispositivo registrado,
+  `POST /devices/test` con el token de sesión envía un mensaje de prueba.
 
 ## 11. Modelo de datos (Room)
 
@@ -213,3 +237,7 @@ Sin backend disponible, la app en `DEBUG` usa datos de demostración locales.
 - Devolución en modo demo persistida localmente cuando la API no está disponible.
 - Pruebas en dispositivo: login lector/bibliotecario, biometría, catálogo,
   préstamo, devolución, reserva y panel administrador.
+- Recordatorio local verificado: con un préstamo que vencía en 2 días se mostró
+  «Kotlin in Action» vence el 8 de diciembre. Tienes 2 días para devolverlo.
+- Registro de token y prueba FCM: `POST /devices` respondió 201 y
+  `POST /devices/test` respondió 503 al no haber service account configurada.

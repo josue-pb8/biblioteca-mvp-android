@@ -2,6 +2,8 @@
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jp.biblioteca_mvp_android.data.notifications.DeviceRegistrar
+import com.jp.biblioteca_mvp_android.data.notifications.ReminderScheduler
 import com.jp.biblioteca_mvp_android.domain.model.Registration
 import com.jp.biblioteca_mvp_android.domain.usecase.RegisterUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -24,6 +26,8 @@ data class RegisterUiState(
 @HiltViewModel
 class RegisterViewModel @Inject constructor(
     private val registerUseCase: RegisterUseCase,
+    private val deviceRegistrar: DeviceRegistrar,
+    private val reminderScheduler: ReminderScheduler,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(RegisterUiState())
     val uiState: StateFlow<RegisterUiState> = _uiState
@@ -63,7 +67,13 @@ class RegisterViewModel @Inject constructor(
                 password = currentState.password,
             )
             registerUseCase(registration)
-                .onSuccess { _uiState.update { it.copy(loading = false, success = true) } }
+                .onSuccess {
+                    _uiState.update { it.copy(loading = false, success = true) }
+                    runCatching {
+                        deviceRegistrar.registerSavedToken()
+                    }
+                    reminderScheduler.runNow()
+                }
                 .onFailure { e ->
                     _uiState.update { it.copy(loading = false, error = e.message ?: "Error al registrar") }
                 }
