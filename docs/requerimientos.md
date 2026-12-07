@@ -113,6 +113,8 @@ bibliotecario, escáner y sedes.
 - Permiso `POST_NOTIFICATIONS` solicitado en `MainActivity`.
 - Canal `biblio_alerts` para recordatorios de devolución y disponibilidad.
 - Requiere `app/google-services.json` del proyecto Firebase para operar.
+- **Estado:** pendiente de las credenciales del proyecto Firebase; sin ese
+  archivo el plugin `google-services` no se aplica y FCM no puede probarse.
 
 ## 9. Arquitectura y stack
 
@@ -129,6 +131,7 @@ bibliotecario, escáner y sedes.
 
 | Método | Ruta | Descripción | Auth |
 |---|---|---|---|
+| GET | `/health` | Estado del servicio | No |
 | POST | `/auth/login` | Inicio de sesión | No |
 | POST | `/auth/register` | Registro de lector | No |
 | POST | `/contact` | Mensaje de contacto | No |
@@ -148,6 +151,19 @@ bibliotecario, escáner y sedes.
 Respuestas en JSON. Libros, préstamos y reservas usan `snake_case` en los campos
 compuestos (`available_copies`, `book_id`, `due_date`, etc.); el usuario usa
 `role` en mayúsculas (`READER`, `LIBRARIAN`).
+
+### Backend de desarrollo
+
+- Implementado en `server/` con Node.js, Express y `node:sqlite`.
+- Arranque: `cd server`, `npm install`, `npm start`; escucha en
+  `http://0.0.0.0:3000` y siembra `server/biblio.sqlite` en el primer arranque.
+- La app debe compilarse con una URL HTTPS accesible desde el dispositivo:
+  `.\gradlew.bat :app:assembleDebug "-PAPI_BASE_URL=https://<host>/"`
+  (la URL debe terminar en `/`).
+- Para pruebas se puede exponer el puerto con un túnel SSH (p. ej. serveo.net)
+  o Cloudflare Tunnel. Las URLs gratuitas son temporales y pueden cambiar.
+- Verificado en dispositivo: login de lector y bibliotecario, catálogo desde
+  el servidor, préstamo/devolución y panel con datos remotos.
 
 ## 11. Modelo de datos (Room)
 
@@ -190,5 +206,10 @@ Sin backend disponible, la app en `DEBUG` usa datos de demostración locales.
 
 - `.\gradlew.bat :app:testDebugUnitTest` → pruebas unitarias en verde.
 - `.\gradlew.bat :app:assembleDebug` → APK generado.
+- Backend `server/` probado con `Invoke-RestMethod`: login, catálogo, préstamo,
+  renovación, devolución, reserva y contacto.
+- App verificada contra la API HTTPS: el catálogo mostró un libro sembrado solo
+  en el servidor y las peticiones aparecieron en el log del backend.
+- Devolución en modo demo persistida localmente cuando la API no está disponible.
 - Pruebas en dispositivo: login lector/bibliotecario, biometría, catálogo,
   préstamo, devolución, reserva y panel administrador.
