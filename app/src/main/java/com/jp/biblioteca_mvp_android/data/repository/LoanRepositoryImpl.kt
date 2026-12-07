@@ -4,6 +4,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 import com.jp.biblioteca_mvp_android.BuildConfig
+import com.jp.biblioteca_mvp_android.data.local.BookDao
 import com.jp.biblioteca_mvp_android.data.local.LoanDao
 import com.jp.biblioteca_mvp_android.data.local.ReservationDao
 import com.jp.biblioteca_mvp_android.data.local.toDomain
@@ -11,8 +12,10 @@ import com.jp.biblioteca_mvp_android.data.local.toEntity
 import com.jp.biblioteca_mvp_android.data.remote.BiblioApiService
 import com.jp.biblioteca_mvp_android.data.remote.dto.toDomain
 import com.jp.biblioteca_mvp_android.domain.model.Loan
+import com.jp.biblioteca_mvp_android.domain.model.LoanStatus
 import com.jp.biblioteca_mvp_android.domain.model.Reservation
 import com.jp.biblioteca_mvp_android.domain.repository.LoanRepository
+import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -21,6 +24,7 @@ class LoanRepositoryImpl @Inject constructor(
     private val api: BiblioApiService,
     private val loanDao: LoanDao,
     private val reservationDao: ReservationDao,
+    private val bookDao: BookDao,
 ) : LoanRepository {
     override fun observeLoans(): Flow<List<Loan>> {
         return loanDao
@@ -69,16 +73,19 @@ class LoanRepositoryImpl @Inject constructor(
                 throw error
             }
 
-            loanDao.upsertAll(
-                FakeData.loans.map { loan ->
-                    loan.toEntity()
-                },
-            )
-            reservationDao.upsertAll(
-                FakeData.reservations.map { reservation ->
-                    reservation.toEntity()
-                },
-            )
+            val hasLocalData = loanDao.count() > 0 || reservationDao.count() > 0
+            if (!hasLocalData) {
+                loanDao.upsertAll(
+                    FakeData.loans.map { loan ->
+                        loan.toEntity()
+                    },
+                )
+                reservationDao.upsertAll(
+                    FakeData.reservations.map { reservation ->
+                        reservation.toEntity()
+                    },
+                )
+            }
         }
     }
 
@@ -97,8 +104,42 @@ class LoanRepositoryImpl @Inject constructor(
     }
 
     override suspend fun returnLoan(loanId: String): Result<Unit> {
-        return remoteAction {
+        val remote = runCatching {
             api.returnLoan(loanId)
+        }
+
+        if (remote.isSuccess) {
+            refresh()
+            return Result.success(Unit)
+        }
+
+        if (!BuildConfig.DEBUG) {
+            return Result.failure(
+                remote.exceptionOrNull() ?: IllegalStateException("No se pudo registrar la devolución"),
+            )
+        }
+
+        return runCatching {
+            val loan = loanDao.getLoan(loanId) ?: return@runCatching
+
+            loanDao.upsert(
+                loan.copy(
+                    status = LoanStatus.RETURNED.name,
+                    returnDate = LocalDate.now().toString(),
+                    renewable = false,
+                ),
+            )
+
+            bookDao.getBook(loan.bookId)?.let { book ->
+                bookDao.upsert(
+                    book.copy(
+                        availableCopies = minOf(book.availableCopies + 1, book.totalCopies),
+                    ),
+                )
+            }
+
+            refresh()
+            Unit
         }
     }
 

@@ -48,8 +48,17 @@ interface LoanDao {
     @Query("SELECT * FROM loans ORDER BY dueDate ASC")
     fun observeLoans(): Flow<List<LoanEntity>>
 
+    @Query("SELECT * FROM loans WHERE id = :id LIMIT 1")
+    suspend fun getLoan(id: String): LoanEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: LoanEntity)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(items: List<LoanEntity>)
+
+    @Query("SELECT COUNT(*) FROM loans")
+    suspend fun count(): Int
 
     @Query("DELETE FROM loans")
     suspend fun clear()
@@ -62,6 +71,9 @@ interface ReservationDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(items: List<ReservationEntity>)
+
+    @Query("SELECT COUNT(*) FROM reservations")
+    suspend fun count(): Int
 
     @Query("DELETE FROM reservations")
     suspend fun clear()
