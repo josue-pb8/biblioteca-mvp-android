@@ -18,6 +18,7 @@ import com.jp.biblioteca_mvp_android.presentation.screens.catalog.CatalogScreen
 import com.jp.biblioteca_mvp_android.presentation.screens.catalog.IsbnScannerScreen
 import com.jp.biblioteca_mvp_android.presentation.screens.catalog.LocationScreen
 import com.jp.biblioteca_mvp_android.presentation.screens.contact.ContactScreen
+import com.jp.biblioteca_mvp_android.presentation.screens.history.HistoryScreen
 import com.jp.biblioteca_mvp_android.presentation.screens.loans.LoansScreen
 import com.jp.biblioteca_mvp_android.presentation.screens.login.LoginScreen
 import com.jp.biblioteca_mvp_android.presentation.screens.profile.ProfileScreen
@@ -32,6 +33,7 @@ object Routes {
     const val ADMIN = "admin"
     const val BOOK_DETAIL = "book/{bookId}"
     const val LOANS = "loans"
+    const val HISTORY = "history"
     const val PROFILE = "profile"
     const val SCANNER = "scanner"
     const val LOCATIONS = "locations"
@@ -48,7 +50,7 @@ fun AppNavGraph(navController: NavHostController) {
     LaunchedEffect(session, currentRoute) {
         val protectedRoutes = setOf(
             Routes.CATALOG, Routes.ADMIN, Routes.BOOK_DETAIL, Routes.LOANS,
-            Routes.PROFILE, Routes.SCANNER, Routes.LOCATIONS,
+            Routes.HISTORY, Routes.PROFILE, Routes.SCANNER, Routes.LOCATIONS,
         )
         when {
             session != null && currentRoute == Routes.LOGIN -> {
@@ -91,12 +93,33 @@ fun AppNavGraph(navController: NavHostController) {
                 onScannedIsbnConsumed = { entry.savedStateHandle["isbn"] = "" },
             )
         }
-        composable(Routes.ADMIN) { AdminScreen(onBack = { navController.popBackStack() }) }
+        composable(Routes.ADMIN) { entry ->
+            val scannedIsbn by entry.savedStateHandle.getStateFlow("isbn", "").collectAsStateWithLifecycle()
+            AdminScreen(
+                onBack = { navController.popBackStack() },
+                onOpenLoans = { navController.navigate(Routes.LOANS) },
+                onScan = { navController.navigate(Routes.SCANNER) },
+                onOpenBook = { bookId -> navController.navigate(Routes.bookDetail(bookId)) },
+                scannedIsbn = scannedIsbn,
+                onScannedIsbnConsumed = { entry.savedStateHandle["isbn"] = "" },
+            )
+        }
         composable(
             route = Routes.BOOK_DETAIL,
             arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
-        ) { BookDetailScreen(onBack = { navController.popBackStack() }) }
-        composable(Routes.LOANS) { LoansScreen(onBack = { navController.popBackStack() }) }
+        ) {
+            BookDetailScreen(
+                onBack = { navController.popBackStack() },
+                canBorrow = session?.user?.role != UserRole.LIBRARIAN,
+            )
+        }
+        composable(Routes.LOANS) {
+            LoansScreen(
+                onBack = { navController.popBackStack() },
+                onOpenHistory = { navController.navigate(Routes.HISTORY) },
+            )
+        }
+        composable(Routes.HISTORY) { HistoryScreen(onBack = { navController.popBackStack() }) }
         composable(Routes.PROFILE) {
             ProfileScreen(
                 onBack = { navController.popBackStack() },

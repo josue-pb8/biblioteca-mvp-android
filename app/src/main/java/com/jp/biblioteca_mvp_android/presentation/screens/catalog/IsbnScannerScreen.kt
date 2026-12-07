@@ -111,6 +111,12 @@ fun IsbnScannerScreen(
                     Barcode.FORMAT_EAN_13,
                     Barcode.FORMAT_EAN_8,
                     Barcode.FORMAT_QR_CODE,
+                    Barcode.FORMAT_CODE_128,
+                    Barcode.FORMAT_CODE_39,
+                    Barcode.FORMAT_CODE_93,
+                    Barcode.FORMAT_UPC_A,
+                    Barcode.FORMAT_UPC_E,
+                    Barcode.FORMAT_ITF,
                 )
                 .build(),
         )
@@ -134,7 +140,7 @@ fun IsbnScannerScreen(
             )
 
             scanner.process(image)
-                .addOnSuccessListener { barcodes ->
+                .addOnSuccessListener(ContextCompat.getMainExecutor(context)) { barcodes ->
                     val value = barcodes
                         .firstOrNull { barcode ->
                             !barcode.rawValue.isNullOrBlank()

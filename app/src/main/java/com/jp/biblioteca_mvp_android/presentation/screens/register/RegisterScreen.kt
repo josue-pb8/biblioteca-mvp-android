@@ -20,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,6 +47,15 @@ fun RegisterScreen(
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+        focusedContainerColor = MaterialTheme.colorScheme.surface,
+        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+        cursorColor = MaterialTheme.colorScheme.primary,
+        focusedLabelColor = MaterialTheme.colorScheme.primary,
+        unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 
     LaunchedEffect(state.success) {
         if (state.success) {
@@ -83,6 +93,7 @@ fun RegisterScreen(
             onValueChange = vm::onName,
             label = { Text(stringResource(R.string.register_name)) },
             leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+            colors = fieldColors,
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth(),
@@ -95,6 +106,7 @@ fun RegisterScreen(
             onValueChange = vm::onEmail,
             label = { Text(stringResource(R.string.register_email)) },
             leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
+            colors = fieldColors,
             singleLine = true,
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Email,
@@ -110,6 +122,7 @@ fun RegisterScreen(
             onValueChange = vm::onPassword,
             label = { Text(stringResource(R.string.register_password)) },
             leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+            colors = fieldColors,
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(
@@ -126,6 +139,7 @@ fun RegisterScreen(
             onValueChange = vm::onConfirmPassword,
             label = { Text(stringResource(R.string.register_confirm_password)) },
             leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+            colors = fieldColors,
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(

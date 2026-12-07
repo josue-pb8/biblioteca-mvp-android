@@ -12,10 +12,13 @@ import com.jp.biblioteca_mvp_android.domain.usecase.ReserveBookUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -28,9 +31,14 @@ data class CatalogUiState(
     val message: String? = null,
 )
 
+sealed interface ScanResult {
+    data class Found(val bookId: String) : ScanResult
+    data class NotFound(val isbn: String) : ScanResult
+}
+
 @HiltViewModel
 class CatalogViewModel @Inject constructor(
-    observeBooksUseCase: ObserveBooksUseCase,
+    private val observeBooksUseCase: ObserveBooksUseCase,
     private val refreshBooksUseCase: RefreshBooksUseCase,
     private val requestLoanUseCase: RequestLoanUseCase,
     private val reserveBookUseCase: ReserveBookUseCase,
@@ -39,6 +47,8 @@ class CatalogViewModel @Inject constructor(
     private val query = MutableStateFlow("")
     private val loading = MutableStateFlow(false)
     private val message = MutableStateFlow<String?>(null)
+    private val _scanResult = MutableSharedFlow<ScanResult>(extraBufferCapacity = 1)
+    val scanResult: SharedFlow<ScanResult> = _scanResult
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<CatalogUiState> = combine(
@@ -61,9 +71,26 @@ class CatalogViewModel @Inject constructor(
 
     fun onQueryChange(value: String) { query.value = value }
     fun clearMessage() { message.value = null }
+    fun showMessage(value: String) { message.value = value }
     fun refresh() { viewModelScope.launch { loading.value = true; refreshBooksUseCase(); loading.value = false } }
     fun requestLoan(bookId: String) { action("Préstamo solicitado") { requestLoanUseCase(bookId) } }
     fun reserve(bookId: String) { action("Reserva registrada") { reserveBookUseCase(bookId) } }
+
+    fun onIsbnScanned(isbn: String) {
+        val normalizedIsbn = isbn.trim()
+        query.value = normalizedIsbn
+        viewModelScope.launch {
+            val match = observeBooksUseCase(normalizedIsbn)
+                .first()
+                .firstOrNull { book -> book.isbn.equals(normalizedIsbn, ignoreCase = true) }
+
+            if (match != null) {
+                _scanResult.emit(ScanResult.Found(match.id))
+            } else {
+                _scanResult.emit(ScanResult.NotFound(normalizedIsbn))
+            }
+        }
+    }
 
     private fun action(successMessage: String, block: suspend () -> Result<Unit>) {
         viewModelScope.launch {

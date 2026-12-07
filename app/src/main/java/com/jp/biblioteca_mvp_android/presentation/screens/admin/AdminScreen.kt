@@ -2,9 +2,10 @@
 
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,11 +23,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,45 +47,69 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jp.biblioteca_mvp_android.R
 import com.jp.biblioteca_mvp_android.domain.model.Book
+import com.jp.biblioteca_mvp_android.domain.model.Loan
+import com.jp.biblioteca_mvp_android.domain.model.LoanStatus
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminScreen(
     onBack: () -> Unit,
+    onOpenLoans: () -> Unit,
+    onScan: () -> Unit,
+    onOpenBook: (String) -> Unit,
+    scannedIsbn: String,
+    onScannedIsbnConsumed: () -> Unit,
     vm: AdminViewModel = hiltViewModel(),
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
-    var creating by remember {
-        mutableStateOf(false)
+    val dashboard by vm.dashboard.collectAsStateWithLifecycle()
+
+    var creating by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Book?>(null) }
+    var deleting by remember { mutableStateOf<Book?>(null) }
+    var showHelp by remember { mutableStateOf(false) }
+    var showNotifications by remember { mutableStateOf(false) }
+    var scanNotFoundIsbn by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        vm.scanResult.collect { result ->
+            when (result) {
+                is AdminScanResult.Found -> onOpenBook(result.bookId)
+                is AdminScanResult.NotFound -> scanNotFoundIsbn = result.isbn
+            }
+        }
     }
-    var editing by remember {
-        mutableStateOf<Book?>(null)
+
+    LaunchedEffect(scannedIsbn) {
+        if (scannedIsbn.isNotBlank()) {
+            vm.onIsbnScanned(scannedIsbn)
+            onScannedIsbnConsumed()
+        }
     }
-    var deleting by remember {
-        mutableStateOf<Book?>(null)
-    }
+
+    LaunchedEffect(Unit) { vm.checkGps() }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    Text(stringResource(R.string.admin_title))
-                },
+                title = { Text(stringResource(R.string.admin_panel_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -89,10 +119,19 @@ fun AdminScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = vm::refresh) {
+                    IconButton(onClick = { showNotifications = true }) {
+                        BadgedBox(badge = { Badge { Text("3") } }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Notifications,
+                                contentDescription = stringResource(R.string.admin_notifications_description),
+                            )
+                        }
+                    }
+
+                    IconButton(onClick = { showHelp = true }) {
                         Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = null,
+                            imageVector = Icons.Outlined.Info,
+                            contentDescription = stringResource(R.string.admin_help_description),
                         )
                     }
                 },
@@ -100,118 +139,269 @@ fun AdminScreen(
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = {
-                    creating = true
-                },
+                onClick = { creating = true },
                 icon = {
                     Icon(
                         imageVector = Icons.Rounded.Add,
                         contentDescription = null,
                     )
                 },
-                text = {
-                    Text(stringResource(R.string.admin_add_book))
-                },
+                text = { Text(stringResource(R.string.admin_add_book)) },
             )
         },
     ) { padding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp),
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(vertical = 12.dp),
         ) {
-            OutlinedTextField(
-                value = state.query,
-                onValueChange = vm::onQueryChange,
-                label = {
-                    Text(stringResource(R.string.admin_search))
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Outlined.Search,
-                        contentDescription = null,
-                    )
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            item(key = "header") {
+                DashboardHeader(
+                    dashboard = dashboard,
+                    onCheckGps = vm::checkGps,
+                )
+            }
 
-            state.message?.let { message ->
-                Spacer(Modifier.height(12.dp))
-
-                Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(
-                            horizontal = 14.dp,
-                            vertical = 4.dp,
-                        ),
-                        verticalAlignment = Alignment.CenterVertically,
+            dashboard.message?.let { message ->
+                item(key = "dashboard-message") {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(
-                            text = message,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.weight(1f),
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = message,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.weight(1f),
+                            )
 
-                        TextButton(onClick = vm::clearMessage) {
-                            Text(stringResource(R.string.admin_close))
+                            TextButton(onClick = vm::clearDashboardMessage) {
+                                Text(stringResource(R.string.admin_close))
+                            }
                         }
                     }
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            item(key = "summary-title") {
+                SectionTitle(stringResource(R.string.admin_summary_title))
+            }
+
+            item(key = "summary") {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SummaryCard(
+                        value = dashboard.activeLoansCount.toString(),
+                        label = stringResource(R.string.admin_summary_loans),
+                        modifier = Modifier.weight(1f),
+                    )
+                    SummaryCard(
+                        value = dashboard.dueTodayCount.toString(),
+                        label = stringResource(R.string.admin_summary_due_today),
+                        accent = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    SummaryCard(
+                        value = dashboard.reservationsCount.toString(),
+                        label = stringResource(R.string.admin_summary_reservations),
+                        accent = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            item(key = "actions-title") {
+                SectionTitle(stringResource(R.string.admin_actions_title))
+            }
+
+            item(key = "actions") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ActionCard(
+                            title = stringResource(R.string.admin_action_scan),
+                            subtitle = stringResource(R.string.admin_action_scan_subtitle),
+                            icon = Icons.Outlined.Search,
+                            onClick = onScan,
+                            modifier = Modifier.weight(1f),
+                        )
+                        ActionCard(
+                            title = stringResource(R.string.admin_action_add),
+                            subtitle = stringResource(R.string.admin_action_add_subtitle),
+                            icon = Icons.Rounded.Add,
+                            onClick = { creating = true },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ActionCard(
+                            title = stringResource(R.string.admin_action_loans),
+                            subtitle = stringResource(R.string.admin_action_loans_subtitle),
+                            icon = Icons.Rounded.Refresh,
+                            onClick = onOpenLoans,
+                            modifier = Modifier.weight(1f),
+                        )
+                        ActionCard(
+                            title = stringResource(R.string.admin_action_readers),
+                            subtitle = stringResource(R.string.admin_coming_soon),
+                            icon = Icons.Rounded.Person,
+                            enabled = false,
+                            onClick = {},
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+
+            item(key = "recent-title") {
+                SectionTitle(stringResource(R.string.admin_recent_title))
+            }
+
+            if (dashboard.recentLoans.isEmpty()) {
+                item(key = "recent-empty") {
+                    Text(
+                        text = stringResource(R.string.admin_no_movements),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                items(
+                    items = dashboard.recentLoans,
+                    key = { loan -> "recent-${loan.id}" },
+                ) { loan ->
+                    RecentLoanCard(
+                        loan = loan,
+                        onReturn = { vm.returnLoan(loan.id) },
+                        onOpenBook = { onOpenBook(loan.bookId) },
+                    )
+                }
+            }
+
+            item(key = "inventory-title") {
+                SectionTitle(stringResource(R.string.admin_inventory_title))
+            }
+
+            item(key = "inventory-search") {
+                OutlinedTextField(
+                    value = state.query,
+                    onValueChange = vm::onQueryChange,
+                    label = { Text(stringResource(R.string.admin_search)) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Search,
+                            contentDescription = null,
+                        )
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            state.message?.let { message ->
+                item(key = "inventory-message") {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = message,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.weight(1f),
+                            )
+
+                            TextButton(onClick = vm::clearMessage) {
+                                Text(stringResource(R.string.admin_close))
+                            }
+                        }
+                    }
+                }
+            }
 
             if (state.books.isEmpty() && !state.loading) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
+                item(key = "inventory-empty") {
                     Text(
                         text = stringResource(R.string.admin_empty),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
                     )
                 }
             } else {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    items(
-                        items = state.books,
-                        key = { book ->
-                            book.id
-                        },
-                    ) { book ->
-                        BookAdminCard(
-                            book = book,
-                            onEdit = {
-                                editing = book
-                            },
-                            onDelete = {
-                                deleting = book
-                            },
-                        )
-                    }
+                items(
+                    items = state.books,
+                    key = { book -> book.id },
+                ) { book ->
+                    BookAdminCard(
+                        book = book,
+                        onEdit = { editing = book },
+                        onDelete = { deleting = book },
+                    )
                 }
             }
         }
     }
 
+    if (showHelp) {
+        AlertDialog(
+            onDismissRequest = { showHelp = false },
+            title = { Text(stringResource(R.string.admin_help_title)) },
+            text = { Text(stringResource(R.string.admin_help_message)) },
+            confirmButton = {
+                TextButton(onClick = { showHelp = false }) {
+                    Text(stringResource(R.string.admin_close))
+                }
+            },
+        )
+    }
+
+    if (showNotifications) {
+        AlertDialog(
+            onDismissRequest = { showNotifications = false },
+            title = { Text(stringResource(R.string.admin_notifications_title)) },
+            text = { Text(stringResource(R.string.admin_notifications_message)) },
+            confirmButton = {
+                TextButton(onClick = { showNotifications = false }) {
+                    Text(stringResource(R.string.admin_close))
+                }
+            },
+        )
+    }
+
+    scanNotFoundIsbn?.let { isbn ->
+        AlertDialog(
+            onDismissRequest = { scanNotFoundIsbn = null },
+            title = { Text(stringResource(R.string.admin_scan_not_found_title)) },
+            text = { Text(stringResource(R.string.admin_scan_not_found_message, isbn)) },
+            confirmButton = {
+                TextButton(onClick = { scanNotFoundIsbn = null }) {
+                    Text(stringResource(R.string.admin_close))
+                }
+            },
+        )
+    }
+
     if (creating) {
         BookEditorDialog(
             book = null,
-            onDismiss = {
-                creating = false
-            },
+            onDismiss = { creating = false },
             onSave = { book ->
                 vm.saveBook(book, true)
                 creating = false
@@ -222,9 +412,7 @@ fun AdminScreen(
     editing?.let { book ->
         BookEditorDialog(
             book = book,
-            onDismiss = {
-                editing = null
-            },
+            onDismiss = { editing = null },
             onSave = { updatedBook ->
                 vm.saveBook(updatedBook, false)
                 editing = null
@@ -234,20 +422,9 @@ fun AdminScreen(
 
     deleting?.let { book ->
         AlertDialog(
-            onDismissRequest = {
-                deleting = null
-            },
-            title = {
-                Text(stringResource(R.string.admin_delete_title))
-            },
-            text = {
-                Text(
-                    stringResource(
-                        R.string.admin_delete_message,
-                        book.title,
-                    ),
-                )
-            },
+            onDismissRequest = { deleting = null },
+            title = { Text(stringResource(R.string.admin_delete_title)) },
+            text = { Text(stringResource(R.string.admin_delete_message, book.title)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -259,15 +436,245 @@ fun AdminScreen(
                 }
             },
             dismissButton = {
-                TextButton(
-                    onClick = {
-                        deleting = null
-                    },
-                ) {
+                TextButton(onClick = { deleting = null }) {
                     Text(stringResource(R.string.admin_cancel))
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun DashboardHeader(
+    dashboard: AdminDashboardUiState,
+    onCheckGps: () -> Unit,
+) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(18.dp)) {
+            Text(
+                text = stringResource(
+                    R.string.admin_greeting,
+                    dashboard.userName.ifBlank { "bibliotecario" },
+                ),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+
+            Spacer(Modifier.height(4.dp))
+
+            Text(
+                text = stringResource(R.string.admin_role_format, dashboard.roleLabel),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Text(
+                text = dashboard.branch,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Spacer(Modifier.height(10.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Surface(
+                    color = if (dashboard.gpsActive) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    },
+                    shape = RoundedCornerShape(50),
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (dashboard.gpsActive) {
+                                R.string.admin_gps_active
+                            } else {
+                                R.string.admin_gps_inactive
+                            },
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (dashboard.gpsActive) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+
+                TextButton(onClick = onCheckGps) {
+                    Text(stringResource(R.string.admin_gps_check))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(top = 4.dp),
+    )
+}
+
+@Composable
+private fun SummaryCard(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+    accent: Color = MaterialTheme.colorScheme.primary,
+) {
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = accent,
+            )
+
+            Spacer(Modifier.height(2.dp))
+
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ActionCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        modifier = modifier.clickable(enabled = enabled, onClick = onClick),
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (enabled) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (enabled) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+
+            Spacer(Modifier.height(2.dp))
+
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RecentLoanCard(
+    loan: Loan,
+    onReturn: () -> Unit,
+    onOpenBook: () -> Unit,
+) {
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = loan.bookTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+
+                    Spacer(Modifier.height(2.dp))
+
+                    Text(
+                        text = "Prestado: ${loan.loanDate} • Vence: ${loan.dueDate}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                Text(
+                    text = loanStatusLabel(loan.status),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = when (loan.status) {
+                        LoanStatus.RETURNED -> MaterialTheme.colorScheme.secondary
+                        LoanStatus.OVERDUE -> MaterialTheme.colorScheme.error
+                        LoanStatus.ACTIVE -> MaterialTheme.colorScheme.primary
+                    },
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (loan.status != LoanStatus.RETURNED) {
+                    Button(onClick = onReturn) {
+                        Text(stringResource(R.string.admin_mark_returned))
+                    }
+                }
+
+                TextButton(onClick = onOpenBook) {
+                    Text(stringResource(R.string.admin_view_detail))
+                }
+            }
+        }
+    }
+}
+
+private fun loanStatusLabel(status: LoanStatus): String {
+    return when (status) {
+        LoanStatus.ACTIVE -> "Activo"
+        LoanStatus.OVERDUE -> "Vencido"
+        LoanStatus.RETURNED -> "Devuelto"
     }
 }
 
@@ -299,7 +706,7 @@ private fun BookAdminCard(
                     Spacer(Modifier.height(2.dp))
 
                     Text(
-                        text = "${book.author} â€¢ ${book.category}",
+                        text = "${book.author} • ${book.category}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -533,5 +940,3 @@ private fun BookEditorDialog(
         },
     )
 }
-
-

@@ -40,5 +40,39 @@
     <string name="admin_available_format">Disponibles: %1$d/%2$d</string>
     <string name="admin_close">Cerrar</string>
 
+    <string name="admin_panel_title">Panel Bibliotecario</string>
+    <string name="admin_help_description">Ayuda</string>
+    <string name="admin_help_title">Panel Bibliotecario</string>
+    <string name="admin_help_message">Desde este panel puedes gestionar el catálogo, revisar los movimientos recientes y registrar devoluciones. Usa el escáner para localizar un libro por su ISBN o código QR.</string>
+    <string name="admin_notifications_description">Notificaciones</string>
+    <string name="admin_notifications_title">Notificaciones</string>
+    <string name="admin_notifications_message">Tienes 3 avisos pendientes de revisar.</string>
+    <string name="admin_greeting">Hola, %1$s</string>
+    <string name="admin_role_format">Rol: %1$s</string>
+    <string name="admin_branch">Sucursal Central</string>
+    <string name="admin_gps_active">Ubicación activa</string>
+    <string name="admin_gps_inactive">Ubicación no disponible</string>
+    <string name="admin_gps_check">Verificar ubicación</string>
+    <string name="admin_summary_title">Resumen</string>
+    <string name="admin_summary_loans">Préstamos activos</string>
+    <string name="admin_summary_due_today">Vencen hoy</string>
+    <string name="admin_summary_reservations">Reservas</string>
+    <string name="admin_actions_title">Acciones rápidas</string>
+    <string name="admin_action_scan">Escanear ISBN</string>
+    <string name="admin_action_scan_subtitle">Busca un libro al instante</string>
+    <string name="admin_action_add">Agregar libro</string>
+    <string name="admin_action_add_subtitle">Registra un nuevo título</string>
+    <string name="admin_action_loans">Préstamos y devoluciones</string>
+    <string name="admin_action_loans_subtitle">Revisa y marca devoluciones</string>
+    <string name="admin_action_readers">Lectores y roles</string>
+    <string name="admin_coming_soon">Próximamente</string>
+    <string name="admin_recent_title">Movimientos recientes</string>
+    <string name="admin_no_movements">No hay movimientos recientes.</string>
+    <string name="admin_mark_returned">Marcar devuelto</string>
+    <string name="admin_view_detail">Ver detalle</string>
+    <string name="admin_inventory_title">Inventario del catálogo</string>
+    <string name="admin_scan_not_found_title">Sin coincidencias</string>
+    <string name="admin_scan_not_found_message">No se encontró ningún libro con el código \"%1$s\".</string>
+
     <string name="action_back">Volver</string>
 </resources>

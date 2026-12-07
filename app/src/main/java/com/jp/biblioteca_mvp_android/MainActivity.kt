@@ -6,9 +6,14 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.navigation.compose.rememberNavController
+import com.jp.biblioteca_mvp_android.data.hardware.ActivityHolder
 import com.jp.biblioteca_mvp_android.presentation.navigation.AppNavGraph
 import com.jp.biblioteca_mvp_android.ui.theme.BibliotecamvpandroidTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -36,10 +41,25 @@ class MainActivity : FragmentActivity() {
 
         setContent {
             BibliotecamvpandroidTheme {
-                AppNavGraph(
-                    navController = rememberNavController(),
-                )
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background,
+                ) {
+                    AppNavGraph(
+                        navController = rememberNavController(),
+                    )
+                }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        ActivityHolder.attach(this)
+    }
+
+    override fun onPause() {
+        ActivityHolder.detach(this)
+        super.onPause()
     }
 }

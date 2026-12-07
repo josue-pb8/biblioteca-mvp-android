@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -42,9 +43,18 @@ fun CatalogScreen(
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
 
+    LaunchedEffect(Unit) {
+        vm.scanResult.collect { result ->
+            when (result) {
+                is ScanResult.Found -> onOpenBook(result.bookId)
+                is ScanResult.NotFound -> vm.showMessage("No se encontró ningún libro con el código ${result.isbn}")
+            }
+        }
+    }
+
     LaunchedEffect(scannedIsbn) {
         if (scannedIsbn.isNotBlank()) {
-            vm.onQueryChange(scannedIsbn)
+            vm.onIsbnScanned(scannedIsbn)
             onScannedIsbnConsumed()
         }
     }
@@ -53,7 +63,7 @@ fun CatalogScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text("CatÃ¡logo")
+                    Text("Catálogo")
                 },
                 actions = {
                     if (state.isLibrarian) {
@@ -62,12 +72,8 @@ fun CatalogScreen(
                         }
                     }
 
-                    TextButton(onClick = onScan) {
-                        Text("Escanear")
-                    }
-
                     TextButton(onClick = onOpenLoans) {
-                        Text("PrÃ©stamos")
+                        Text("Préstamos")
                     }
 
                     TextButton(onClick = onOpenLocations) {
@@ -91,10 +97,19 @@ fun CatalogScreen(
                 value = state.query,
                 onValueChange = vm::onQueryChange,
                 label = {
-                    Text("Buscar por tÃ­tulo, autor, categorÃ­a o ISBN")
+                    Text("Buscar por título, autor, categoría o ISBN")
                 },
                 modifier = Modifier.fillMaxWidth(),
             )
+
+            OutlinedButton(
+                onClick = onScan,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+            ) {
+                Text("Escanear código ISBN/QR")
+            }
 
             state.message?.let { message ->
                 Text(message)
@@ -124,27 +139,29 @@ fun CatalogScreen(
                             modifier = Modifier.padding(12.dp),
                         ) {
                             Text(book.title)
-                            Text("${book.author} â€¢ ${book.category}")
+                            Text("${book.author} • ${book.category}")
                             Text("Disponibles: ${book.availableCopies}/${book.totalCopies}")
 
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                if (book.availableCopies > 0) {
-                                    Button(
-                                        onClick = {
-                                            vm.requestLoan(book.id)
-                                        },
-                                    ) {
-                                        Text("Prestar")
-                                    }
-                                } else {
-                                    Button(
-                                        onClick = {
-                                            vm.reserve(book.id)
-                                        },
-                                    ) {
-                                        Text("Reservar")
+                            if (!state.isLibrarian) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    if (book.availableCopies > 0) {
+                                        Button(
+                                            onClick = {
+                                                vm.requestLoan(book.id)
+                                            },
+                                        ) {
+                                            Text("Prestar")
+                                        }
+                                    } else {
+                                        Button(
+                                            onClick = {
+                                                vm.reserve(book.id)
+                                            },
+                                        ) {
+                                            Text("Reservar")
+                                        }
                                     }
                                 }
                             }

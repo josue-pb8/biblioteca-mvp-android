@@ -18,6 +18,7 @@ class LoginUseCase @Inject constructor(
             .login(credentials)
             .onSuccess { session ->
                 sessionRepository.saveSession(session)
+                sessionRepository.saveBiometricSession(session)
             }
     }
 }
@@ -31,6 +32,7 @@ class RegisterUseCase @Inject constructor(
             .register(registration)
             .onSuccess { session ->
                 sessionRepository.saveSession(session)
+                sessionRepository.saveBiometricSession(session)
             }
     }
 }

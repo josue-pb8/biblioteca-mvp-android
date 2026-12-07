@@ -18,7 +18,9 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,6 +48,15 @@ fun LoginScreen(
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+        focusedContainerColor = MaterialTheme.colorScheme.surface,
+        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+        cursorColor = MaterialTheme.colorScheme.primary,
+        focusedLabelColor = MaterialTheme.colorScheme.primary,
+        unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 
     LaunchedEffect(state.success) {
         if (state.success) {
@@ -83,6 +94,7 @@ fun LoginScreen(
             onValueChange = vm::onEmailChange,
             label = { Text("Correo electrónico") },
             leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
+            colors = fieldColors,
             singleLine = true,
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Email,
@@ -98,6 +110,7 @@ fun LoginScreen(
             onValueChange = vm::onPasswordChange,
             label = { Text("Contraseña") },
             leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+            colors = fieldColors,
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(
@@ -135,6 +148,32 @@ fun LoginScreen(
                 .height(50.dp),
         ) {
             Text(text = if (state.loading) "..." else "Entrar")
+        }
+
+        if (vm.canUseBiometrics()) {
+            Spacer(modifier = Modifier.height(16.dp))
+
+            OutlinedButton(
+                onClick = {
+                    focusManager.clearFocus()
+                    vm.loginWithBiometrics()
+                },
+                enabled = !state.loading && state.hasBiometricSession,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+            ) {
+                Text(text = "Entrar con biometría")
+            }
+
+            if (!state.hasBiometricSession) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Inicia sesión con tu correo una vez para habilitar la biometría",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(16.dp))

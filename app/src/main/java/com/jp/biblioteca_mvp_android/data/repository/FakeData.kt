@@ -76,6 +76,28 @@ object FakeData {
             status = LoanStatus.ACTIVE,
             renewable = true,
         ),
+        Loan(
+            id = "l2",
+            bookId = "b1",
+            bookTitle = "Clean Architecture",
+            userId = "u1",
+            loanDate = "2026-03-01",
+            dueDate = "2026-03-15",
+            returnDate = "2026-03-12",
+            status = LoanStatus.RETURNED,
+            renewable = false,
+        ),
+        Loan(
+            id = "l3",
+            bookId = "b3",
+            bookTitle = "El nombre del viento",
+            userId = "u1",
+            loanDate = "2026-01-10",
+            dueDate = "2026-01-24",
+            returnDate = "2026-01-20",
+            status = LoanStatus.RETURNED,
+            renewable = false,
+        ),
     )
 
     val reservations = mutableListOf(

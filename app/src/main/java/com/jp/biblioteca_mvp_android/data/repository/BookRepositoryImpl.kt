@@ -78,23 +78,21 @@ class BookRepositoryImpl @Inject constructor(
     }
 
     override suspend fun createBook(book: Book): Result<Unit> {
+        val bookWithId = if (book.id.isBlank()) {
+            book.copy(id = FakeData.newId("b"))
+        } else {
+            book
+        }
+
         return runCatching {
-            api.createBook(book.toDto())
-            bookDao.upsert(book.toEntity())
+            api.createBook(bookWithId.toDto())
+            bookDao.upsert(bookWithId.toEntity())
         }.recoverCatching { error ->
             if (!BuildConfig.DEBUG) {
                 throw error
             }
 
-            val bookId = if (book.id.isBlank()) {
-                FakeData.newId("b")
-            } else {
-                book.id
-            }
-
-            bookDao.upsert(
-                book.copy(id = bookId).toEntity(),
-            )
+            bookDao.upsert(bookWithId.toEntity())
         }
     }
 

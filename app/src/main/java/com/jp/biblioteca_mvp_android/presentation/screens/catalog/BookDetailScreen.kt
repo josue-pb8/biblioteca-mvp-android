@@ -68,6 +68,7 @@ class BookDetailViewModel @Inject constructor(
 @Composable
 fun BookDetailScreen(
     onBack: () -> Unit,
+    canBorrow: Boolean = true,
     vm: BookDetailViewModel = hiltViewModel(),
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
@@ -87,10 +88,12 @@ fun BookDetailScreen(
             Spacer(Modifier.height(12.dp))
             Text(book.synopsis)
             Spacer(Modifier.height(16.dp))
-            if (book.availableCopies > 0) {
-                Button(onClick = vm::requestLoan) { Text("Solicitar préstamo") }
-            } else {
-                Button(onClick = vm::reserve) { Text("Reservar") }
+            if (canBorrow) {
+                if (book.availableCopies > 0) {
+                    Button(onClick = vm::requestLoan) { Text("Solicitar préstamo") }
+                } else {
+                    Button(onClick = vm::reserve) { Text("Reservar") }
+                }
             }
         }
         state.message?.let { message ->

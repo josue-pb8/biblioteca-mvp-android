@@ -83,7 +83,7 @@ fun LocationScreen(
         )
 
         Text(
-            text = "Usamos tu ubicaciÃ³n para calcular la distancia a la biblioteca y validar presencia en sede.",
+            text = "Usamos tu ubicación para calcular la distancia a la biblioteca y validar presencia en sede.",
         )
 
         Button(
@@ -95,11 +95,11 @@ fun LocationScreen(
                 }
             },
         ) {
-            Text("Obtener mi ubicaciÃ³n")
+            Text("Obtener mi ubicación")
         }
 
         if (state.loading) {
-            Text("Obteniendo ubicaciÃ³n...")
+            Text("Obteniendo ubicación...")
         }
 
         state.location?.let { location ->

@@ -25,6 +25,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 @Composable
 fun LoansScreen(
     onBack: () -> Unit,
+    onOpenHistory: () -> Unit,
     vm: LoansViewModel = hiltViewModel(),
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
@@ -41,9 +42,13 @@ fun LoansScreen(
             }
 
             Text(
-                text = "PrÃ©stamos y reservas",
+                text = "Préstamos y reservas",
                 style = MaterialTheme.typography.headlineSmall,
             )
+
+            TextButton(onClick = onOpenHistory) {
+                Text("Ver historial de préstamos")
+            }
         }
 
         state.message?.let { message ->
@@ -58,7 +63,7 @@ fun LoansScreen(
 
         item {
             Text(
-                text = "PrÃ©stamos activos / historial",
+                text = "Préstamos activos",
                 style = MaterialTheme.typography.titleMedium,
             )
         }

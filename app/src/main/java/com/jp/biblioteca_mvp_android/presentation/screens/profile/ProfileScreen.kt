@@ -1,6 +1,5 @@
 ﻿package com.jp.biblioteca_mvp_android.presentation.screens.profile
 
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,12 +13,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.fragment.app.FragmentActivity
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import com.jp.biblioteca_mvp_android.data.hardware.BiometricAuthManager
+import com.jp.biblioteca_mvp_android.domain.provider.BiometricAuthenticator
 import com.jp.biblioteca_mvp_android.domain.repository.SessionRepository
 import com.jp.biblioteca_mvp_android.domain.usecase.LogoutUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -34,7 +32,7 @@ import kotlinx.coroutines.launch
 class ProfileViewModel @Inject constructor(
     sessionRepository: SessionRepository,
     private val logoutUseCase: LogoutUseCase,
-    private val biometricAuthManager: BiometricAuthManager,
+    private val biometricAuthenticator: BiometricAuthenticator,
 ) : ViewModel() {
     val session = sessionRepository.sessionFlow.stateIn(
         scope = viewModelScope,
@@ -45,11 +43,16 @@ class ProfileViewModel @Inject constructor(
     private val _biometricMessage = MutableStateFlow<String?>(null)
     val biometricMessage: StateFlow<String?> = _biometricMessage
 
-    fun canUseBiometrics(): Boolean = biometricAuthManager.canAuthenticate()
+    fun canUseBiometrics(): Boolean = biometricAuthenticator.canAuthenticate()
 
-    fun authenticate(activity: FragmentActivity) {
-        biometricAuthManager.authenticate(activity) { success, error ->
-            _biometricMessage.value = if (success) "Identidad confirmada" else error
+    fun authenticate() {
+        viewModelScope.launch {
+            val result = biometricAuthenticator.authenticate()
+            _biometricMessage.value = if (result.success) {
+                "Identidad confirmada"
+            } else {
+                result.errorMessage
+            }
         }
     }
 
@@ -69,7 +72,6 @@ fun ProfileScreen(
 ) {
     val session by vm.session.collectAsStateWithLifecycle()
     val biometricMessage by vm.biometricMessage.collectAsStateWithLifecycle()
-    val activity = LocalActivity.current as? FragmentActivity
 
     Column(
         modifier = Modifier
@@ -86,7 +88,7 @@ fun ProfileScreen(
         }
         Spacer(Modifier.height(16.dp))
         Button(
-            onClick = { if (activity != null) vm.authenticate(activity) },
+            onClick = { vm.authenticate() },
             enabled = vm.canUseBiometrics(),
         ) { Text("Verificar con biometría") }
         biometricMessage?.let { Text(it) }

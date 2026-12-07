@@ -27,6 +27,12 @@ class SessionDataStore @Inject constructor(
     private val emailKey = stringPreferencesKey("email")
     private val roleKey = stringPreferencesKey("role")
 
+    private val biometricTokenKey = stringPreferencesKey("biometric_token")
+    private val biometricUserIdKey = stringPreferencesKey("biometric_user_id")
+    private val biometricNameKey = stringPreferencesKey("biometric_name")
+    private val biometricEmailKey = stringPreferencesKey("biometric_email")
+    private val biometricRoleKey = stringPreferencesKey("biometric_role")
+
     override val sessionFlow: Flow<Session?> = context.sessionDataStore.data.map { preferences ->
         val token = preferences[tokenKey] ?: return@map null
         val userId = preferences[userIdKey] ?: return@map null
@@ -61,11 +67,45 @@ class SessionDataStore @Inject constructor(
 
     override suspend fun clearSession() {
         context.sessionDataStore.edit { preferences ->
-            preferences.clear()
+            preferences.remove(tokenKey)
+            preferences.remove(userIdKey)
+            preferences.remove(nameKey)
+            preferences.remove(emailKey)
+            preferences.remove(roleKey)
         }
     }
 
     override suspend fun getToken(): String? {
         return sessionFlow.first()?.token
+    }
+
+    override suspend fun saveBiometricSession(session: Session) {
+        context.sessionDataStore.edit { preferences ->
+            preferences[biometricTokenKey] = session.token
+            preferences[biometricUserIdKey] = session.user.id
+            preferences[biometricNameKey] = session.user.name
+            preferences[biometricEmailKey] = session.user.email
+            preferences[biometricRoleKey] = session.user.role.name
+        }
+    }
+
+    override suspend fun getBiometricSession(): Session? {
+        return context.sessionDataStore.data.map { preferences ->
+            val token = preferences[biometricTokenKey] ?: return@map null
+            val userId = preferences[biometricUserIdKey] ?: return@map null
+            val role = runCatching {
+                UserRole.valueOf(preferences[biometricRoleKey].orEmpty())
+            }.getOrDefault(UserRole.READER)
+
+            Session(
+                token = token,
+                user = User(
+                    id = userId,
+                    name = preferences[biometricNameKey].orEmpty(),
+                    email = preferences[biometricEmailKey].orEmpty(),
+                    role = role,
+                ),
+            )
+        }.first()
     }
 }

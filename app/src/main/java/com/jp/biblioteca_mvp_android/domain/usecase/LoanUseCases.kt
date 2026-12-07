@@ -3,9 +3,11 @@
 import javax.inject.Inject
 
 import com.jp.biblioteca_mvp_android.domain.model.Loan
+import com.jp.biblioteca_mvp_android.domain.model.LoanStatus
 import com.jp.biblioteca_mvp_android.domain.model.Reservation
 import com.jp.biblioteca_mvp_android.domain.repository.LoanRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 class ObserveLoansUseCase @Inject constructor(
     private val repository: LoanRepository,
@@ -20,6 +22,18 @@ class ObserveReservationsUseCase @Inject constructor(
 ) {
     operator fun invoke(): Flow<List<Reservation>> {
         return repository.observeReservations()
+    }
+}
+
+class ObserveLoanHistoryUseCase @Inject constructor(
+    private val repository: LoanRepository,
+) {
+    operator fun invoke(): Flow<List<Loan>> {
+        return repository.observeLoans().map { loans ->
+            loans
+                .filter { loan -> loan.status == LoanStatus.RETURNED }
+                .sortedByDescending { loan -> loan.returnDate ?: loan.loanDate }
+        }
     }
 }
 

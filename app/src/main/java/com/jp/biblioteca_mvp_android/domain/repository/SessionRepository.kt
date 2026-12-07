@@ -11,4 +11,8 @@ interface SessionRepository {
     suspend fun clearSession()
 
     suspend fun getToken(): String?
+
+    suspend fun saveBiometricSession(session: Session)
+
+    suspend fun getBiometricSession(): Session?
 }
