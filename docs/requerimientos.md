@@ -123,14 +123,24 @@ bibliotecario, escáner y sedes.
   `America/Mexico_City`) cuando FCM está configurado.
 - Los mensajes FCM son **data-only** para que el cliente aplique el mismo
   anti-duplicados que el recordatorio local.
-- Configuración Firebase:
-  - App: colocar `app/google-services.json` y reconstruir.
-  - Servidor: definir `FIREBASE_SERVICE_ACCOUNT` con la ruta al JSON de la
-    service account (o el JSON en línea) o `GOOGLE_APPLICATION_CREDENTIALS`.
-  - Si no hay credenciales, el servidor arranca con FCM deshabilitado y los
+- Configuración de FCM (pasos):
+  1. Crear un proyecto en Firebase Console y añadir una app Android con el
+     paquete `com.jp.biblioteca_mvp_android`.
+  2. Descargar `google-services.json` y colocarlo en `app/`. El plugin de
+     Google Services se aplica automáticamente cuando el archivo existe
+     (`app/build.gradle.kts`).
+  3. En *Configuración del proyecto → Cuentas de servicio*, generar una clave
+     privada y guardarla como `server/service-account.json` (ignorado por Git).
+  4. Crear `server/.env` con
+     `FIREBASE_SERVICE_ACCOUNT=C:\ruta\server\service-account.json`.
+  5. Reiniciar `npm start`; el log debe mostrar «FCM habilitado».
+  - Alternativa sin archivo: definir `GOOGLE_APPLICATION_CREDENTIALS` o el JSON
+    de la service account en línea en la misma variable.
+  - Sin credenciales, el servidor arranca con FCM deshabilitado y los
     recordatorios locales siguen funcionando.
-- **Estado:** recordatorio local verificado en dispositivo; el envío push real
-  queda pendiente de las credenciales del proyecto Firebase.
+- **Estado:** recordatorio local verificado en dispositivo. El push real se
+  activa al colocar `app/google-services.json` y la service account; se valida
+  con `POST /devices/test`.
 
 ## 9. Arquitectura y stack
 
@@ -176,11 +186,14 @@ compuestos (`available_copies`, `book_id`, `due_date`, etc.); el usuario usa
 - Implementado en `server/` con Node.js, Express y `node:sqlite`.
 - Arranque: `cd server`, `npm install`, `npm start`; escucha en
   `http://0.0.0.0:3000` y siembra `server/biblio.sqlite` en el primer arranque.
-- La app debe compilarse con una URL HTTPS accesible desde el dispositivo:
-  `.\gradlew.bat :app:assembleDebug "-PAPI_BASE_URL=https://<host>/"`
-  (la URL debe terminar en `/`).
-- Para pruebas se puede exponer el puerto con un túnel SSH (p. ej. serveo.net)
-  o Cloudflare Tunnel. Las URLs gratuitas son temporales y pueden cambiar.
+- La URL base de la API se resuelve, en orden, desde `-PAPI_BASE_URL`, la clave
+  `API_BASE_URL` en `local.properties`, la variable de entorno `API_BASE_URL` o
+  el valor por defecto; siempre se normaliza para terminar en `/`.
+  - Recomendado: añadir `API_BASE_URL=https://<host>/` en `local.properties` y
+    compilar con `.\gradlew.bat :app:assembleDebug`.
+- Para HTTPS en pruebas, exponer el puerto con un túnel, por ejemplo
+  `cloudflared tunnel --url http://localhost:3000`, y usar la URL `https://...`
+  resultante. Las URLs gratuitas son temporales y pueden cambiar al reiniciar.
 - Verificado en dispositivo: login de lector y bibliotecario, catálogo desde
   el servidor, préstamo/devolución y panel con datos remotos.
 - Recordatorios: `npm start` registra la tarea diaria a las 09:00; con

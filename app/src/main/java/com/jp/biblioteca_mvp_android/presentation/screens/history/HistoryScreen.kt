@@ -14,9 +14,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.jp.biblioteca_mvp_android.R
+import com.jp.biblioteca_mvp_android.presentation.components.EmptyState
+import com.jp.biblioteca_mvp_android.presentation.components.ErrorState
+import com.jp.biblioteca_mvp_android.presentation.components.LoadingState
 
 @Composable
 fun HistoryScreen(
@@ -42,11 +47,24 @@ fun HistoryScreen(
             )
         }
 
-        if (state.loans.isEmpty()) {
+        if (state.loading) {
+            item { LoadingState() }
+        }
+
+        state.error?.let { error ->
             item {
-                Text("Aún no tienes préstamos devueltos.")
+                ErrorState(
+                    message = error,
+                    onRetry = vm::retry,
+                )
             }
-        } else {
+        }
+
+        if (!state.loading && state.error == null && state.loans.isEmpty()) {
+            item { EmptyState(stringResource(R.string.state_empty_history)) }
+        }
+
+        if (state.loans.isNotEmpty()) {
             items(
                 items = state.loans,
                 key = { loan ->

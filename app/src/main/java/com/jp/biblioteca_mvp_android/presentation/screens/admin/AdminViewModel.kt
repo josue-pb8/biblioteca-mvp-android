@@ -39,6 +39,7 @@ data class AdminUiState(
     val books: List<Book> = emptyList(),
     val loading: Boolean = false,
     val message: String? = null,
+    val error: String? = null,
 )
 
 data class AdminDashboardUiState(
@@ -109,6 +110,7 @@ class AdminViewModel @Inject constructor(
 ) : ViewModel() {
     private val query = MutableStateFlow("")
     private val loading = MutableStateFlow(false)
+    private val error = MutableStateFlow<String?>(null)
     private val message = MutableStateFlow<String?>(null)
     private val gpsActive = MutableStateFlow(false)
     private val dashboardMessage = MutableStateFlow<String?>(null)
@@ -119,10 +121,16 @@ class AdminViewModel @Inject constructor(
     val uiState: StateFlow<AdminUiState> = combine(
         query,
         query.flatMapLatest { currentQuery -> observeBooksUseCase(currentQuery) },
-        loading,
+        combine(loading, error) { isLoading, currentError -> isLoading to currentError },
         message,
-    ) { currentQuery, books, isLoading, currentMessage ->
-        AdminUiState(query = currentQuery, books = books, loading = isLoading, message = currentMessage)
+    ) { currentQuery, books, status, currentMessage ->
+        AdminUiState(
+            query = currentQuery,
+            books = books,
+            loading = status.first,
+            message = currentMessage,
+            error = status.second,
+        )
     }.stateIn(scope = viewModelScope, started = SharingStarted.WhileSubscribed(5000), initialValue = AdminUiState())
 
     val dashboard: StateFlow<AdminDashboardUiState> = combine(
@@ -154,14 +162,31 @@ class AdminViewModel @Inject constructor(
     fun onQueryChange(value: String) { query.value = value }
     fun clearMessage() { message.value = null }
     fun clearDashboardMessage() { dashboardMessage.value = null }
-    fun refresh() { viewModelScope.launch { loading.value = true; refreshBooksUseCase(); loading.value = false } }
+    fun retry() = refresh()
+
+    fun refresh() {
+        viewModelScope.launch {
+            loading.value = true
+            refreshBooksUseCase()
+                .onSuccess { error.value = null }
+                .onFailure { throwable ->
+                    error.value = throwable.message?.takeIf { it.isNotBlank() }
+                        ?: "No se pudo cargar el inventario"
+                }
+            loading.value = false
+        }
+    }
+
     fun saveBook(book: Book, isNew: Boolean) { action(if (isNew) "Libro creado" else "Libro actualizado") { upsertBookUseCase(book, isNew) } }
     fun deleteBook(id: String) { action("Libro eliminado") { deleteBookUseCase(id) } }
 
     fun refreshDashboard() {
         viewModelScope.launch {
             loading.value = true
-            refreshLoansUseCase()
+            refreshLoansUseCase().onFailure { throwable ->
+                dashboardMessage.value = throwable.message?.takeIf { it.isNotBlank() }
+                    ?: "No se pudo cargar el panel"
+            }
             loading.value = false
         }
     }
@@ -175,7 +200,8 @@ class AdminViewModel @Inject constructor(
                     refreshLoansUseCase()
                 }
                 .onFailure { error ->
-                    dashboardMessage.value = error.message ?: "No se pudo registrar la devolución"
+                    dashboardMessage.value = error.message?.takeIf { it.isNotBlank() }
+                    ?: "No se pudo registrar la devolución"
                 }
             loading.value = false
         }
@@ -206,7 +232,9 @@ class AdminViewModel @Inject constructor(
         viewModelScope.launch {
             loading.value = true
             block().onSuccess { message.value = successMessage }
-                .onFailure { e -> message.value = e.message ?: "Operación fallida" }
+                .onFailure { e ->
+                    message.value = e.message?.takeIf { it.isNotBlank() } ?: "Operación fallida"
+                }
             loading.value = false
         }
     }

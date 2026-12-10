@@ -18,9 +18,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.jp.biblioteca_mvp_android.R
+import com.jp.biblioteca_mvp_android.presentation.components.EmptyState
+import com.jp.biblioteca_mvp_android.presentation.components.ErrorState
+import com.jp.biblioteca_mvp_android.presentation.components.LoadingState
 
 @Composable
 fun LoansScreen(
@@ -59,6 +64,23 @@ fun LoansScreen(
                     Text("Cerrar")
                 }
             }
+        }
+
+        if (state.loading) {
+            item { LoadingState() }
+        }
+
+        state.error?.let { error ->
+            item {
+                ErrorState(
+                    message = error,
+                    onRetry = vm::retry,
+                )
+            }
+        }
+
+        if (!state.loading && state.error == null && state.loans.isEmpty() && state.reservations.isEmpty()) {
+            item { EmptyState(stringResource(R.string.state_empty_loans)) }
         }
 
         item {

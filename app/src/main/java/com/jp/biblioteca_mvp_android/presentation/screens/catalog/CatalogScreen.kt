@@ -24,9 +24,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.jp.biblioteca_mvp_android.R
+import com.jp.biblioteca_mvp_android.presentation.components.EmptyState
+import com.jp.biblioteca_mvp_android.presentation.components.ErrorState
+import com.jp.biblioteca_mvp_android.presentation.components.LoadingState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -119,7 +124,29 @@ fun CatalogScreen(
                 }
             }
 
+            if (state.loading) {
+                LoadingState()
+            }
+
+            state.error?.let { error ->
+                ErrorState(
+                    message = error,
+                    onRetry = vm::retry,
+                )
+            }
+
+            if (!state.loading && state.error == null && state.books.isEmpty()) {
+                EmptyState(
+                    message = if (state.query.isBlank()) {
+                        stringResource(R.string.state_empty_catalog)
+                    } else {
+                        stringResource(R.string.state_empty_search, state.query)
+                    },
+                )
+            }
+
             LazyColumn(
+                modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(

@@ -42,19 +42,6 @@ class BookRepositoryImpl @Inject constructor(
                     book.toEntity()
                 },
             )
-        }.recoverCatching { error ->
-            if (!BuildConfig.DEBUG) {
-                throw error
-            }
-
-            val firstBookId = FakeData.books.first().id
-            if (bookDao.getBook(firstBookId) == null) {
-                bookDao.upsertAll(
-                    FakeData.books.map { book ->
-                        book.toEntity()
-                    },
-                )
-            }
         }
     }
 
@@ -66,14 +53,7 @@ class BookRepositoryImpl @Inject constructor(
                     bookDao.upsert(book.toEntity())
                 }
         }.recoverCatching { error ->
-            if (!BuildConfig.DEBUG) {
-                throw error
-            }
-
-            bookDao.getBook(id)?.toDomain()
-                ?: FakeData.books.first { book ->
-                    book.id == id
-                }
+            bookDao.getBook(id)?.toDomain() ?: throw error
         }
     }
 

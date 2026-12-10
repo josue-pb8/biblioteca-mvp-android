@@ -22,7 +22,9 @@ import kotlinx.coroutines.launch
 data class LoansUiState(
     val loans: List<Loan> = emptyList(),
     val reservations: List<Reservation> = emptyList(),
+    val loading: Boolean = false,
     val message: String? = null,
+    val error: String? = null,
 )
 
 @HiltViewModel
@@ -34,17 +36,41 @@ class LoansViewModel @Inject constructor(
     private val returnLoanUseCase: ReturnLoanUseCase,
     private val cancelReservationUseCase: CancelReservationUseCase,
 ) : ViewModel() {
+    private val loading = MutableStateFlow(false)
     private val message = MutableStateFlow<String?>(null)
+    private val error = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<LoansUiState> = combine(
         observeLoansUseCase(),
         observeReservationsUseCase(),
+        combine(loading, error) { isLoading, currentError -> isLoading to currentError },
         message,
-    ) { loans, reservations, currentMessage ->
-        LoansUiState(loans = loans, reservations = reservations, message = currentMessage)
+    ) { loans, reservations, status, currentMessage ->
+        LoansUiState(
+            loans = loans,
+            reservations = reservations,
+            loading = status.first,
+            message = currentMessage,
+            error = status.second,
+        )
     }.stateIn(scope = viewModelScope, started = SharingStarted.WhileSubscribed(5000), initialValue = LoansUiState())
 
-    init { viewModelScope.launch { refreshLoansUseCase() } }
+    init { refresh() }
+
+    fun retry() = refresh()
+
+    fun refresh() {
+        viewModelScope.launch {
+            loading.value = true
+            refreshLoansUseCase()
+                .onSuccess { error.value = null }
+                .onFailure { throwable ->
+                    error.value = throwable.message?.takeIf { it.isNotBlank() }
+                        ?: "No se pudieron cargar los préstamos"
+                }
+            loading.value = false
+        }
+    }
 
     fun renew(id: String) { action("Préstamo renovado") { renewLoanUseCase(id) } }
     fun returnLoan(id: String) { action("Devolución registrada") { returnLoanUseCase(id) } }

@@ -223,9 +223,19 @@ Configurar dependencias y Firebase:
 
 Revisar gradle/libs.versions.toml para verificar versiones de Compose Material 3, Navigation Compose, Hilt, Retrofit 3, kotlinx.serialization, Room y Firebase.
 
-Agregar google-services.json en app/ para habilitar Firebase Cloud Messaging.
+Levantar el backend de desarrollo (`cd server`, `npm install`, `npm start`) y exponerlo por HTTPS con un túnel, por ejemplo `cloudflared tunnel --url http://localhost:3000`. La URL HTTPS resultante termina en `/`.
 
-Configurar la URL base HTTPS de la API REST y permisos de hardware (cámara, ubicación, biometría) en AndroidManifest.xml.
+Añadir `API_BASE_URL=https://<tu-tunel>/` en `local.properties` (gitignored). También se puede pasar con `-PAPI_BASE_URL=...` al compilar.
+
+Firebase Cloud Messaging:
+
+1. Crear un proyecto en Firebase Console y añadir una app Android con el paquete `com.jp.biblioteca_mvp_android`.
+2. Descargar `google-services.json` en `app/` (el plugin de Google Services se aplica solo si el archivo existe).
+3. En Configuración del proyecto → Cuentas de servicio, generar una clave privada y guardarla como `server/service-account.json` (gitignored).
+4. Crear `server/.env` con `FIREBASE_SERVICE_ACCOUNT=C:\ruta\server\service-account.json` y reiniciar `npm start`; el log debe mostrar «FCM habilitado».
+5. Probar con un dispositivo registrado usando `POST /devices/test` con el token de sesión.
+
+Los permisos de hardware (cámara, ubicación, biometría, notificaciones) ya están declarados en AndroidManifest.xml.
 
 Convención de trabajo en Git:
 

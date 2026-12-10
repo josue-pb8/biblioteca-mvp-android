@@ -66,6 +66,8 @@ import com.jp.biblioteca_mvp_android.R
 import com.jp.biblioteca_mvp_android.domain.model.Book
 import com.jp.biblioteca_mvp_android.domain.model.Loan
 import com.jp.biblioteca_mvp_android.domain.model.LoanStatus
+import com.jp.biblioteca_mvp_android.presentation.components.ErrorState
+import com.jp.biblioteca_mvp_android.presentation.components.LoadingState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -306,6 +308,21 @@ fun AdminScreen(
                 )
             }
 
+            if (state.loading) {
+                item(key = "inventory-loading") {
+                    LoadingState()
+                }
+            }
+
+            state.error?.let { error ->
+                item(key = "inventory-error") {
+                    ErrorState(
+                        message = error,
+                        onRetry = vm::retry,
+                    )
+                }
+            }
+
             state.message?.let { message ->
                 item(key = "inventory-message") {
                     Surface(
@@ -332,7 +349,7 @@ fun AdminScreen(
                 }
             }
 
-            if (state.books.isEmpty() && !state.loading) {
+            if (state.books.isEmpty() && !state.loading && state.error == null) {
                 item(key = "inventory-empty") {
                     Text(
                         text = stringResource(R.string.admin_empty),

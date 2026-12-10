@@ -68,24 +68,6 @@ class LoanRepositoryImpl @Inject constructor(
                     reservation.toEntity()
                 },
             )
-        }.recoverCatching { error ->
-            if (!BuildConfig.DEBUG) {
-                throw error
-            }
-
-            val hasLocalData = loanDao.count() > 0 || reservationDao.count() > 0
-            if (!hasLocalData) {
-                loanDao.upsertAll(
-                    FakeData.loans.map { loan ->
-                        loan.toEntity()
-                    },
-                )
-                reservationDao.upsertAll(
-                    FakeData.reservations.map { reservation ->
-                        reservation.toEntity()
-                    },
-                )
-            }
         }
     }
 

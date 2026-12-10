@@ -9,6 +9,7 @@ import com.jp.biblioteca_mvp_android.data.local.LoanDao
 import com.jp.biblioteca_mvp_android.data.local.ReservationDao
 import com.jp.biblioteca_mvp_android.data.remote.AuthInterceptor
 import com.jp.biblioteca_mvp_android.data.remote.BiblioApiService
+import com.jp.biblioteca_mvp_android.data.remote.UnauthorizedInterceptor
 import com.jp.biblioteca_mvp_android.domain.repository.SessionRepository
 import dagger.Module
 import dagger.Provides
@@ -58,9 +59,18 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideOkHttpClient(authInterceptor: AuthInterceptor): OkHttpClient =
+    fun provideUnauthorizedInterceptor(sessionRepository: SessionRepository): UnauthorizedInterceptor =
+        UnauthorizedInterceptor(sessionRepository)
+
+    @Provides
+    @Singleton
+    fun provideOkHttpClient(
+        authInterceptor: AuthInterceptor,
+        unauthorizedInterceptor: UnauthorizedInterceptor,
+    ): OkHttpClient =
         OkHttpClient.Builder()
             .addInterceptor(authInterceptor)
+            .addInterceptor(unauthorizedInterceptor)
             .addInterceptor(
                 HttpLoggingInterceptor().apply {
                     level = if (BuildConfig.DEBUG) {

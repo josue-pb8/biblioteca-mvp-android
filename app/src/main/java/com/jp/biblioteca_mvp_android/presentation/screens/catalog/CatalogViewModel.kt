@@ -29,6 +29,7 @@ data class CatalogUiState(
     val isLibrarian: Boolean = false,
     val loading: Boolean = false,
     val message: String? = null,
+    val error: String? = null,
 )
 
 sealed interface ScanResult {
@@ -46,6 +47,7 @@ class CatalogViewModel @Inject constructor(
 ) : ViewModel() {
     private val query = MutableStateFlow("")
     private val loading = MutableStateFlow(false)
+    private val error = MutableStateFlow<String?>(null)
     private val message = MutableStateFlow<String?>(null)
     private val _scanResult = MutableSharedFlow<ScanResult>(extraBufferCapacity = 1)
     val scanResult: SharedFlow<ScanResult> = _scanResult
@@ -55,15 +57,16 @@ class CatalogViewModel @Inject constructor(
         query,
         query.flatMapLatest { currentQuery -> observeBooksUseCase(currentQuery) },
         sessionRepository.sessionFlow,
-        loading,
+        combine(loading, error) { isLoading, currentError -> isLoading to currentError },
         message,
-    ) { currentQuery, books, session, isLoading, currentMessage ->
+    ) { currentQuery, books, session, status, currentMessage ->
         CatalogUiState(
             query = currentQuery,
             books = books,
             isLibrarian = session?.user?.role == UserRole.LIBRARIAN,
-            loading = isLoading,
+            loading = status.first,
             message = currentMessage,
+            error = status.second,
         )
     }.stateIn(scope = viewModelScope, started = SharingStarted.WhileSubscribed(5000), initialValue = CatalogUiState())
 
@@ -72,7 +75,20 @@ class CatalogViewModel @Inject constructor(
     fun onQueryChange(value: String) { query.value = value }
     fun clearMessage() { message.value = null }
     fun showMessage(value: String) { message.value = value }
-    fun refresh() { viewModelScope.launch { loading.value = true; refreshBooksUseCase(); loading.value = false } }
+    fun retry() = refresh()
+
+    fun refresh() {
+        viewModelScope.launch {
+            loading.value = true
+            refreshBooksUseCase()
+                .onSuccess { error.value = null }
+                .onFailure { throwable ->
+                    error.value = throwable.message?.takeIf { it.isNotBlank() }
+                        ?: "No se pudo cargar el catálogo"
+                }
+            loading.value = false
+        }
+    }
     fun requestLoan(bookId: String) { action("Préstamo solicitado") { requestLoanUseCase(bookId) } }
     fun reserve(bookId: String) { action("Reserva registrada") { reserveBookUseCase(bookId) } }
 
@@ -96,7 +112,9 @@ class CatalogViewModel @Inject constructor(
         viewModelScope.launch {
             loading.value = true
             block().onSuccess { message.value = successMessage }
-                .onFailure { e -> message.value = e.message ?: "Operación fallida" }
+                .onFailure { e ->
+                    message.value = e.message?.takeIf { it.isNotBlank() } ?: "Operación fallida"
+                }
             loading.value = false
         }
     }

@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -10,7 +12,20 @@ if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }
 
-val apiBaseUrl: String = providers.gradleProperty("API_BASE_URL").getOrElse("https://api.example.com/")
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+
+val apiBaseUrl: String = sequenceOf(
+    providers.gradleProperty("API_BASE_URL").orNull,
+    localProperties.getProperty("API_BASE_URL"),
+    providers.environmentVariable("API_BASE_URL").orNull,
+    "https://api.example.com/",
+).first { !it.isNullOrBlank() }!!
+    .let { url -> if (url.endsWith("/")) url else "$url/" }
 
 android {
     namespace = "com.jp.biblioteca_mvp_android"

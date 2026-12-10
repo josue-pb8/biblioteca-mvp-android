@@ -75,6 +75,23 @@
     <string name="admin_scan_not_found_message">No se encontró ningún libro con el código \"%1$s\".</string>
 
     <string name="action_back">Volver</string>
+    <string name="action_retry">Reintentar</string>
+
+    <string name="contact_channels_hint">También puedes contactarnos directamente:</string>
+    <string name="contact_send_email">Correo</string>
+    <string name="contact_call">Llamar</string>
+    <string name="contact_whatsapp">WhatsApp</string>
+    <string name="contact_no_app">No hay una aplicación disponible para esta acción.</string>
+    <string name="contact_email_address">lector@biblio.app</string>
+    <string name="contact_phone_number">+529610000000</string>
+
+    <string name="state_loading">Cargando…</string>
+    <string name="state_error_generic">No se pudieron cargar los datos. Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="state_empty_catalog">El catálogo está vacío.</string>
+    <string name="state_empty_search">No se encontraron libros para \"%1$s\".</string>
+    <string name="state_empty_loans">No tienes préstamos ni reservas.</string>
+    <string name="state_empty_history">Aún no tienes préstamos devueltos.</string>
+    <string name="state_empty_book">No se encontró el libro solicitado.</string>
 
     <string name="notification_channel_name">Avisos BiblioApp</string>
     <string name="notification_channel_description">Recordatorios de devolución y avisos de la biblioteca</string>
