@@ -1,9 +1,0 @@
-node_modules/
-*.sqlite
-*.sqlite-journal
-*.sqlite-wal
-*.sqlite-shm
-.env
-*.log
-service-account*.json
-firebase-service-account*.json
